@@ -1,0 +1,11 @@
+# FastAPI（后端框架）
+fastapi>=0.115,<1.0
+
+# Uvicorn（运行 FastAPI 的服务器）
+uvicorn[standard]>=0.30,<1.0
+
+# pytest（自动化测试工具）
+pytest>=8.0,<10.0
+
+# httpx（发送 HTTP 请求，也用于接口测试）
+httpx>=0.27,<1.0
