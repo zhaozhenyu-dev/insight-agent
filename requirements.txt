@@ -9,3 +9,9 @@ pytest>=8.0,<10.0
 
 # httpx（发送 HTTP 请求，也用于接口测试）
 httpx>=0.27,<1.0
+
+# Database（数据库）
+sqlalchemy>=2.0,<3.0
+alembic>=1.13,<2.0
+psycopg[binary]>=3.2,<4.0
+pydantic-settings>=2.2,<3.0
