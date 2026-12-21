@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from app.main import app
 
 
 client = TestClient(app)
@@ -21,17 +21,23 @@ def test_health_response_body():
     }
 
 
-def test_ready_without_database(monkeypatch):
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+def test_ready_when_database_unavailable(monkeypatch):
+    monkeypatch.setattr(
+        "app.main.check_database_health",
+        lambda: False,
+    )
 
     response = client.get("/ready")
 
     assert response.status_code == 503
-    assert response.json()["code"] == "database_not_configured"
+    assert response.json()["code"] == "database_unavailable"
 
 
-def test_ready_with_database(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", "postgresql://example")
+def test_ready_when_database_available(monkeypatch):
+    monkeypatch.setattr(
+        "app.main.check_database_health",
+        lambda: True,
+    )
 
     response = client.get("/ready")
 
