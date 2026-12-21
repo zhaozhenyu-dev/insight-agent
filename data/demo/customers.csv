@@ -1,0 +1,17 @@
+customer_id,tenant_id,region_id,customer_name,province
+tenant-a-C101,tenant-a,tenant-a-R1,模拟客户1101,上海
+tenant-a-C102,tenant-a,tenant-a-R1,模拟客户1102,江苏
+tenant-a-C103,tenant-a,tenant-a-R1,模拟客户1103,浙江
+tenant-a-C104,tenant-a,tenant-a-R1,模拟客户1104,安徽
+tenant-a-C201,tenant-a,tenant-a-R2,模拟客户1201,北京
+tenant-a-C202,tenant-a,tenant-a-R2,模拟客户1202,天津
+tenant-a-C203,tenant-a,tenant-a-R2,模拟客户1203,河北
+tenant-a-C204,tenant-a,tenant-a-R2,模拟客户1204,山西
+tenant-b-C101,tenant-b,tenant-b-R1,模拟客户2101,上海
+tenant-b-C102,tenant-b,tenant-b-R1,模拟客户2102,江苏
+tenant-b-C103,tenant-b,tenant-b-R1,模拟客户2103,浙江
+tenant-b-C104,tenant-b,tenant-b-R1,模拟客户2104,安徽
+tenant-b-C201,tenant-b,tenant-b-R2,模拟客户2201,北京
+tenant-b-C202,tenant-b,tenant-b-R2,模拟客户2202,天津
+tenant-b-C203,tenant-b,tenant-b-R2,模拟客户2203,河北
+tenant-b-C204,tenant-b,tenant-b-R2,模拟客户2204,山西

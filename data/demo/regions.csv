@@ -1,0 +1,5 @@
+region_id,tenant_id,region_name
+tenant-a-R1,tenant-a,华东
+tenant-a-R2,tenant-a,华北
+tenant-b-R1,tenant-b,华东
+tenant-b-R2,tenant-b,华北

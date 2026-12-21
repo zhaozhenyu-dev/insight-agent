@@ -1,0 +1,68 @@
+[
+  {
+    "id": "gmv",
+    "name": "GMV（已支付交易总额）",
+    "aliases": ["成交额", "支付交易额"],
+    "description": "统计期内已支付订单的支付金额合计",
+    "source_tables": ["orders"],
+    "source_columns": ["orders.paid_amount", "orders.status"],
+    "expression": "SUM(orders.paid_amount) FILTER (WHERE orders.status = 'paid')",
+    "unit": "CNY",
+    "is_active": true
+  },
+  {
+    "id": "paid_order_count",
+    "name": "支付订单数",
+    "aliases": ["成交订单数"],
+    "description": "统计期内已支付的不同订单数量",
+    "source_tables": ["orders"],
+    "source_columns": ["orders.id", "orders.status"],
+    "expression": "COUNT(DISTINCT orders.id) FILTER (WHERE orders.status = 'paid')",
+    "unit": "order",
+    "is_active": true
+  },
+  {
+    "id": "aov",
+    "name": "客单价",
+    "aliases": ["平均订单金额"],
+    "description": "同一统计期内 GMV 除以支付订单数",
+    "source_tables": ["orders"],
+    "source_columns": ["orders.paid_amount", "orders.id", "orders.status"],
+    "expression": "SUM(orders.paid_amount) FILTER (WHERE orders.status = 'paid') / NULLIF(COUNT(DISTINCT orders.id) FILTER (WHERE orders.status = 'paid'), 0)",
+    "unit": "CNY",
+    "is_active": true
+  },
+  {
+    "id": "amount_refund_rate",
+    "name": "金额退款率",
+    "aliases": ["退款率"],
+    "description": "同一统计期退款金额合计除以已支付金额合计",
+    "source_tables": ["orders", "refunds"],
+    "source_columns": ["orders.paid_amount", "refunds.refund_amount"],
+    "expression": "SUM(refunds.refund_amount) / NULLIF(SUM(orders.paid_amount) FILTER (WHERE orders.status = 'paid'), 0)",
+    "unit": "ratio",
+    "is_active": true
+  },
+  {
+    "id": "order_sales_amount",
+    "name": "下单销售额",
+    "aliases": ["销售额", "下单金额"],
+    "description": "统计期内订单下单金额合计，是销售额的一种候选口径",
+    "source_tables": ["orders"],
+    "source_columns": ["orders.order_amount"],
+    "expression": "SUM(orders.order_amount)",
+    "unit": "CNY",
+    "is_active": true
+  },
+  {
+    "id": "paid_sales_amount",
+    "name": "支付销售额",
+    "aliases": ["销售额", "支付金额"],
+    "description": "统计期内已支付订单的支付金额合计，是销售额的另一种候选口径",
+    "source_tables": ["orders"],
+    "source_columns": ["orders.paid_amount", "orders.status"],
+    "expression": "SUM(orders.paid_amount) FILTER (WHERE orders.status = 'paid')",
+    "unit": "CNY",
+    "is_active": true
+  }
+]
