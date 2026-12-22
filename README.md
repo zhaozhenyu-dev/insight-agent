@@ -6,20 +6,24 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 
 ## 当前状态
 
-当前完成第一阶段基础骨架，正在推进数据库和 Agent 核心能力。
+当前已完成数据库、身份权限和数据目录基础，正在推进 Agent 核心能力。
 
 当前已经完成：
 
 - FastAPI 应用与 `/health`、`/ready` 接口
-- `/ready` 在数据库未配置时返回结构化 503
-- 4 个接口自动化测试
+- PostgreSQL 数据库、SQLAlchemy 模型和 Alembic 迁移
+- 邮箱注册、密码哈希、JWT 登录和当前用户接口
+- Workspace、RBAC 角色权限与跨租户隔离
+- 数据源、表、字段和指标目录及关键词检索接口
+- 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
 - 双租户合成电商数据与可重复生成脚本
 
 后续里程碑：
 
-- PostgreSQL 数据库
+- PostgreSQL 行级安全策略（RLS）
+- 混合目录检索
 - LangGraph Agent
 - pgvector 混合检索
 - React 前端
@@ -40,6 +44,31 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 ## 项目目录
 
 详细目录说明见 [docs/folder-structure.md](docs/folder-structure.md)。
+
+## 本地运行
+
+先启动 PostgreSQL 并配置 `.env`，然后执行：
+
+```bash
+PYTHONPATH=backend .venv/bin/python -m alembic upgrade head
+.venv/bin/python scripts/import_demo_data.py
+.venv/bin/python scripts/seed_catalog.py
+.venv/bin/uvicorn app.main:app --app-dir backend --reload
+```
+
+Swagger 文档地址：`http://127.0.0.1:8000/docs`
+
+运行自动化测试：
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+目录检索接口示例：
+
+```http
+GET /api/workspaces/{workspace_id}/catalog/search?q=退款率用什么算
+```
 
 ## 安全边界
 

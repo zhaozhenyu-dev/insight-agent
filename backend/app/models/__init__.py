@@ -5,11 +5,21 @@ from app.models.business import (
     Refund,
     Region,
 )
+from app.models.catalog import (
+    CatalogColumn,
+    CatalogTable,
+    DataSource,
+    Metric,
+)
 from app.models.identity import Membership, User, Workspace
 
 __all__ = [
+    "CatalogColumn",
+    "CatalogTable",
     "Customer",
+    "DataSource",
     "Membership",
+    "Metric",
     "Order",
     "OrderItem",
     "Refund",

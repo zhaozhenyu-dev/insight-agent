@@ -68,6 +68,7 @@
 - `database_schema`（数据库模式）
 - `readonly_role`（只读数据库角色）
 - `status`（状态）
+- `created_at`（创建时间）
 
 ### catalog_tables（表目录）
 
@@ -77,6 +78,7 @@
 - `table_name`（表名）
 - `description`（业务说明）
 - `is_active`（是否启用）
+- `created_at`（创建时间）
 
 ### catalog_columns（字段目录）
 
@@ -87,18 +89,23 @@
 - `description`（业务说明）
 - `is_sensitive`（是否敏感）
 - `is_active`（是否启用）
+- `ordinal_position`（字段顺序）
 
 ### metrics（指标）
 
 - `id`（编号）
 - `workspace_id`（工作空间编号）
+- `code`（指标稳定编码）
 - `name`（指标名称）
-- `aliases_json`（别名列表）
+- `aliases`（别名列表）
 - `description`（业务口径）
-- `sql_expression`（计算表达式）
+- `expression`（计算表达式）
+- `source_tables`（来源表列表）
+- `source_columns`（来源字段列表）
 - `unit`（单位）
 - `version`（版本）
 - `is_active`（是否启用）
+- `created_at`（创建时间）
 
 ### query_runs（查询运行记录）
 

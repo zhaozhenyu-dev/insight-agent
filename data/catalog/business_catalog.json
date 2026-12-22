@@ -1,0 +1,260 @@
+{
+  "data_source": {
+    "name": "演示业务数据库",
+    "database_schema": "public",
+    "readonly_role": "insight_agent_readonly"
+  },
+  "tables": [
+    {
+      "schema_name": "public",
+      "table_name": "regions",
+      "description": "地区维表，保存销售地区和地区编码。",
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "integer",
+          "description": "地区记录主键。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "workspace_id",
+          "data_type": "integer",
+          "description": "地区所属的工作空间编号，用于租户隔离。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "region_code",
+          "data_type": "varchar",
+          "description": "地区业务编码。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "name",
+          "data_type": "varchar",
+          "description": "地区显示名称。",
+          "is_sensitive": false
+        }
+      ]
+    },
+    {
+      "schema_name": "public",
+      "table_name": "customers",
+      "description": "客户维表，保存客户名称、所在省份和所属地区。",
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "integer",
+          "description": "客户记录主键。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "workspace_id",
+          "data_type": "integer",
+          "description": "客户所属的工作空间编号，用于租户隔离。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "region_id",
+          "data_type": "integer",
+          "description": "客户所属地区，对应 regions.id。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "customer_code",
+          "data_type": "varchar",
+          "description": "客户业务编码。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "customer_name",
+          "data_type": "varchar",
+          "description": "客户展示名称。",
+          "is_sensitive": true
+        },
+        {
+          "column_name": "province",
+          "data_type": "varchar",
+          "description": "客户所在省份。",
+          "is_sensitive": false
+        }
+      ]
+    },
+    {
+      "schema_name": "public",
+      "table_name": "orders",
+      "description": "订单主表，记录订单金额、支付金额、订单状态、下单时间和支付时间。",
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "integer",
+          "description": "订单记录主键。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "workspace_id",
+          "data_type": "integer",
+          "description": "订单所属的工作空间编号，用于租户隔离。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "customer_id",
+          "data_type": "integer",
+          "description": "下单客户，对应 customers.id。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "region_id",
+          "data_type": "integer",
+          "description": "订单所属地区，对应 regions.id。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "order_code",
+          "data_type": "varchar",
+          "description": "订单业务编号。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "order_amount",
+          "data_type": "numeric",
+          "description": "订单下单金额，表示客户下单时的应付金额。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "paid_amount",
+          "data_type": "numeric",
+          "description": "订单实际支付金额，是 GMV 和支付销售额的来源。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "status",
+          "data_type": "varchar",
+          "description": "订单状态，例如 paid 表示已支付、unpaid 表示未支付。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "description": "订单创建时间，也是下单时间。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "paid_at",
+          "data_type": "timestamp with time zone",
+          "description": "订单支付时间；未支付订单为空。",
+          "is_sensitive": false
+        }
+      ]
+    },
+    {
+      "schema_name": "public",
+      "table_name": "order_items",
+      "description": "订单金额明细表，记录每个订单中的商品分类、商品名称、数量、单价和行金额。",
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "integer",
+          "description": "订单明细记录主键。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "workspace_id",
+          "data_type": "integer",
+          "description": "明细所属的工作空间编号，用于租户隔离。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "order_id",
+          "data_type": "integer",
+          "description": "明细所属订单，对应 orders.id。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "item_code",
+          "data_type": "varchar",
+          "description": "订单明细业务编号。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "category",
+          "data_type": "varchar",
+          "description": "商品分类。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "product_name",
+          "data_type": "varchar",
+          "description": "商品名称。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "quantity",
+          "data_type": "integer",
+          "description": "购买数量。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "unit_price",
+          "data_type": "numeric",
+          "description": "商品单价。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "line_amount",
+          "data_type": "numeric",
+          "description": "订单明细行金额，由数量和单价计算。",
+          "is_sensitive": false
+        }
+      ]
+    },
+    {
+      "schema_name": "public",
+      "table_name": "refunds",
+      "description": "退款表，记录订单退款金额、退款原因和退款时间。",
+      "columns": [
+        {
+          "column_name": "id",
+          "data_type": "integer",
+          "description": "退款记录主键。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "workspace_id",
+          "data_type": "integer",
+          "description": "退款所属的工作空间编号，用于租户隔离。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "order_id",
+          "data_type": "integer",
+          "description": "退款对应的订单，对应 orders.id。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "refund_code",
+          "data_type": "varchar",
+          "description": "退款业务编号。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "refund_amount",
+          "data_type": "numeric",
+          "description": "实际退款金额，是退款率指标的分子来源。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "refund_reason",
+          "data_type": "varchar",
+          "description": "退款原因。",
+          "is_sensitive": false
+        },
+        {
+          "column_name": "refunded_at",
+          "data_type": "timestamp with time zone",
+          "description": "退款完成时间。",
+          "is_sensitive": false
+        }
+      ]
+    }
+  ]
+}
