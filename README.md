@@ -16,6 +16,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - Workspace、RBAC 角色权限与跨租户隔离
 - PostgreSQL RLS、最小权限运行时账号和真实数据库隔离验证
 - 数据源、表、字段和指标目录及关键词检索接口
+- sqlglot SQL AST 安全校验、只读白名单、敏感字段拦截与 LIMIT 收紧
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -70,6 +71,18 @@ Swagger 文档地址：`http://127.0.0.1:8000/docs`
 
 ```http
 GET /api/workspaces/{workspace_id}/catalog/search?q=退款率用什么算
+```
+
+SQL 校验接口示例（只做安全校验，不执行 SQL）：
+
+```http
+POST /api/workspaces/{workspace_id}/sql/validate
+```
+
+```json
+{
+  "sql": "SELECT SUM(paid_amount) AS gmv FROM orders WHERE status = 'paid'"
+}
 ```
 
 ## 安全边界

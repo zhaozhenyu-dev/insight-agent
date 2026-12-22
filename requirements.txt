@@ -19,3 +19,6 @@ pydantic-settings>=2.2,<3.0
 # Auth（身份认证）
 PyJWT>=2.8,<3.0
 pwdlib[argon2]>=0.2,<1.0
+
+# SQL（SQL 语法解析与安全校验）
+sqlglot>=26.0,<30.0
