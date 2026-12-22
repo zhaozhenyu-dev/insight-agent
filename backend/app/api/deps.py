@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.core.rbac import Permission, Role, role_has_permission
+from app.db.rls import set_workspace_context
 from app.db.session import get_db
 from app.models.identity import Membership, User, Workspace
 from app.services.workspace_service import get_workspace_membership
@@ -100,6 +101,8 @@ def get_workspace_access(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient workspace permissions",
         ) from exc
+
+    set_workspace_context(db, membership.workspace.id)
 
     return WorkspaceAccess(
         workspace=membership.workspace,

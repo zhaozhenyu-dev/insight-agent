@@ -14,6 +14,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - PostgreSQL 数据库、SQLAlchemy 模型和 Alembic 迁移
 - 邮箱注册、密码哈希、JWT 登录和当前用户接口
 - Workspace、RBAC 角色权限与跨租户隔离
+- PostgreSQL RLS、最小权限运行时账号和真实数据库隔离验证
 - 数据源、表、字段和指标目录及关键词检索接口
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
@@ -22,7 +23,6 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 
 后续里程碑：
 
-- PostgreSQL 行级安全策略（RLS）
 - 混合目录检索
 - LangGraph Agent
 - pgvector 混合检索
@@ -50,9 +50,11 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 先启动 PostgreSQL 并配置 `.env`，然后执行：
 
 ```bash
+.venv/bin/python scripts/setup_rls_role.py
 PYTHONPATH=backend .venv/bin/python -m alembic upgrade head
 .venv/bin/python scripts/import_demo_data.py
 .venv/bin/python scripts/seed_catalog.py
+.venv/bin/python scripts/verify_rls.py
 .venv/bin/uvicorn app.main:app --app-dir backend --reload
 ```
 
@@ -75,7 +77,9 @@ GET /api/workspaces/{workspace_id}/catalog/search?q=退款率用什么算
 1. 模型不直接计算业务数字，数据库负责确定性计算。
 2. Agent 只能执行经过校验的只读查询。
 3. API Key、数据库密码和 JWT 密钥不进入 Git。
-4. 当前为个人独立项目，不声称已有商业部署或真实企业客户。
+4. API 使用低权限账号，并在当前事务中设置 Workspace 上下文。
+5. 业务与目录表启用 PostgreSQL RLS，缺失上下文时默认拒绝读取。
+6. 当前为个人独立项目，不声称已有商业部署或真实企业客户。
 
 ## 计划使用的技术
 

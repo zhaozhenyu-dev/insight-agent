@@ -9,15 +9,29 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-# 数据库引擎：负责管理连接池和实际数据库连接
-engine = create_engine(
+# 管理员数据库引擎：用于迁移、种子脚本和数据维护。
+admin_engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
 )
 
-# Session 工厂：负责创建数据库会话
+# 管理员 Session 工厂：脚本可以访问全部工作空间。
 SessionLocal = sessionmaker(
-    bind=engine,
+    bind=admin_engine,
+    autocommit=False,
+    autoflush=False,
+    expire_on_commit=False,
+)
+
+# API 运行时数据库引擎：普通应用角色，受 PostgreSQL RLS 约束。
+app_engine = create_engine(
+    settings.app_database_url or settings.database_url,
+    pool_pre_ping=True,
+)
+
+# API Session 工厂：每个受保护请求都会设置当前工作空间上下文。
+AppSessionLocal = sessionmaker(
+    bind=app_engine,
     autocommit=False,
     autoflush=False,
     expire_on_commit=False,
@@ -25,8 +39,8 @@ SessionLocal = sessionmaker(
 
 
 def get_db() -> Generator[Session, None, None]:
-    """为每个请求创建一个 Session，并在请求结束后关闭。"""
-    db = SessionLocal()
+    """为每个 API 请求创建一个运行时 Session。"""
+    db = AppSessionLocal()
 
     try:
         yield db
@@ -35,9 +49,9 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def check_database_health() -> bool:
-    """执行轻量查询，检查 PostgreSQL 是否可连接。"""
+    """使用 API 运行时账号检查 PostgreSQL 是否可连接。"""
     try:
-        with engine.connect() as connection:
+        with app_engine.connect() as connection:
             connection.execute(text("SELECT 1"))
         return True
     except SQLAlchemyError:
