@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
+from app.api.workspaces import router as workspaces_router
 from app.db.session import check_database_health
 
 
@@ -12,6 +13,7 @@ app = FastAPI(
     version="0.1.0",
 )
 app.include_router(auth_router)
+app.include_router(workspaces_router)
 
 
 @app.get("/health")
