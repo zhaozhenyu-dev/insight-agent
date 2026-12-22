@@ -18,3 +18,21 @@ class SqlValidationResponse(BaseModel):
     referenced_tables: list[str]
     referenced_columns: list[str]
     limit: int | None
+
+
+class SqlExecutionRequest(SqlValidationRequest):
+    """待执行的 SQL 请求，需先经过安全校验。"""
+
+
+class SqlExecutionResponse(BaseModel):
+    """SQL 拒绝、执行失败或成功后的结构化结果。"""
+
+    success: bool
+    status: str
+    columns: list[str]
+    rows: list[dict]
+    row_count: int
+    elapsed_ms: int
+    error_code: str | None
+    message: str | None
+    audit_id: int

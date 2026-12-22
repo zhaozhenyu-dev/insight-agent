@@ -1,3 +1,4 @@
+from app.models.audit import AuditLog
 from app.models.business import (
     Customer,
     Order,
@@ -14,6 +15,7 @@ from app.models.catalog import (
 from app.models.identity import Membership, User, Workspace
 
 __all__ = [
+    "AuditLog",
     "CatalogColumn",
     "CatalogTable",
     "Customer",

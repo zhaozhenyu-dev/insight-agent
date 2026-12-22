@@ -13,61 +13,64 @@ from app.db.session import admin_engine  # noqa: E402
 
 
 APP_ROLE = "insight_agent_app"
+READONLY_ROLE = "insight_agent_readonly"
 
 
 def main() -> None:
-    """创建无权绕过 RLS 的运行时角色，并授予最小权限。"""
-    ensure_role_sql = text(
-        """
-        DO $$
-        BEGIN
-            IF NOT EXISTS (
-                SELECT 1
-                FROM pg_roles
-                WHERE rolname = 'insight_agent_app'
-            ) THEN
-                CREATE ROLE insight_agent_app
-                LOGIN
-                NOSUPERUSER
-                NOCREATEDB
-                NOCREATEROLE
-                NOREPLICATION
-                NOBYPASSRLS;
-            ELSE
-                ALTER ROLE insight_agent_app
-                LOGIN
-                NOSUPERUSER
-                NOCREATEDB
-                NOCREATEROLE
-                NOREPLICATION
-                NOBYPASSRLS;
-            END IF;
-        END
-        $$;
-        """
-    )
-    grant_connect_sql = text(
-        """
-        DO $$
-        BEGIN
-            EXECUTE format(
-                'GRANT CONNECT ON DATABASE %I TO insight_agent_app',
-                current_database()
-            );
-        END
-        $$;
-        """
-    )
-
+    """创建应用与只读查询角色，并分别授予最小权限。"""
     with admin_engine.begin() as connection:
-        connection.execute(ensure_role_sql)
-        connection.execute(grant_connect_sql)
-        connection.execute(
-            text(
-                "GRANT USAGE ON SCHEMA public "
-                "TO insight_agent_app"
+        for role_name in (APP_ROLE, READONLY_ROLE):
+            connection.execute(
+                text(
+                    f"""
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1
+                            FROM pg_roles
+                            WHERE rolname = '{role_name}'
+                        ) THEN
+                            CREATE ROLE {role_name}
+                            LOGIN
+                            NOSUPERUSER
+                            NOCREATEDB
+                            NOCREATEROLE
+                            NOREPLICATION
+                            NOBYPASSRLS;
+                        ELSE
+                            ALTER ROLE {role_name}
+                            LOGIN
+                            NOSUPERUSER
+                            NOCREATEDB
+                            NOCREATEROLE
+                            NOREPLICATION
+                            NOBYPASSRLS;
+                        END IF;
+                    END
+                    $$;
+                    """
+                )
             )
-        )
+            connection.execute(
+                text(
+                    f"""
+                    DO $$
+                    BEGIN
+                        EXECUTE format(
+                            'GRANT CONNECT ON DATABASE %I TO {role_name}',
+                            current_database()
+                        );
+                    END
+                    $$;
+                    """
+                )
+            )
+            connection.execute(
+                text(
+                    "GRANT USAGE ON SCHEMA public "
+                    f"TO {role_name}"
+                )
+            )
 
         # 身份与成员管理需要写入。
         connection.execute(
@@ -80,6 +83,12 @@ def main() -> None:
             text(
                 "GRANT SELECT, INSERT, UPDATE, DELETE "
                 "ON memberships TO insight_agent_app"
+            )
+        )
+        connection.execute(
+            text(
+                "GRANT SELECT, INSERT "
+                "ON audit_logs TO insight_agent_app"
             )
         )
 
@@ -99,7 +108,17 @@ def main() -> None:
             )
         )
 
-    print(f"role={APP_ROLE}")
+        # 查询账号只能读取业务表，不能读取身份、目录或审计表。
+        connection.execute(
+            text(
+                "GRANT SELECT ON "
+                "regions, customers, orders, order_items, refunds "
+                f"TO {READONLY_ROLE}"
+            )
+        )
+
+    print(f"app_role={APP_ROLE}")
+    print(f"readonly_role={READONLY_ROLE}")
     print("rls_bypass=false")
     print("privileges=least_privilege")
 

@@ -143,7 +143,8 @@
 - `resource_type`（资源类型）
 - `resource_id`（资源编号）
 - `result`（结果：允许或拒绝）
-- `details_json`（脱敏后的详情）
+- `details`（脱敏后的 SQL、校验结论和错误码）
+- `elapsed_ms`（执行耗时毫秒）
 - `created_at`（创建时间）
 
 ## 第一版指标口径

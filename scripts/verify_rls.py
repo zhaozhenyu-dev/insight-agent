@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 
@@ -15,6 +16,7 @@ from app.db.rls import set_workspace_context  # noqa: E402
 from app.db.session import (  # noqa: E402
     SessionLocal,
     app_engine,
+    query_engine,
 )
 
 
@@ -26,6 +28,7 @@ DIRECT_TABLES = (
     "refunds",
     "data_sources",
     "metrics",
+    "audit_logs",
 )
 
 CATALOG_TABLE_COUNT = """
@@ -107,6 +110,51 @@ def main() -> None:
         assert role.rolsuper is False
         assert role.rolbypassrls is False
 
+    with Session(query_engine) as session:
+        query_role = session.execute(
+            text(
+                """
+                SELECT rolname, rolsuper, rolbypassrls
+                FROM pg_roles
+                WHERE rolname = current_user
+                """
+            )
+        ).one()
+        assert query_role.rolname == "insight_agent_readonly"
+        assert query_role.rolsuper is False
+        assert query_role.rolbypassrls is False
+
+        orders_without_context = session.execute(
+            text("SELECT count(*) FROM orders")
+        ).scalar_one()
+        assert orders_without_context == 0
+
+        try:
+            session.execute(text("SELECT count(*) FROM users"))
+        except SQLAlchemyError:
+            query_role_cannot_read_identity = True
+        else:
+            query_role_cannot_read_identity = False
+        assert query_role_cannot_read_identity
+        session.rollback()
+
+        try:
+            session.execute(
+                text(
+                    "UPDATE orders "
+                    "SET status = status "
+                    "WHERE false"
+                )
+            )
+        except SQLAlchemyError:
+            query_role_cannot_write = True
+        else:
+            query_role_cannot_write = False
+        assert query_role_cannot_write
+        session.rollback()
+
+    print("query_role=readonly_business_tables_only")
+
     with SessionLocal() as admin:
         workspace_ids = list(
             admin.scalars(
@@ -171,6 +219,18 @@ def main() -> None:
             f"workspace_{workspace_id}="
             f"{len(PROTECTED_TABLES)}_tables_isolated"
         )
+
+        with Session(query_engine) as query_session:
+            set_workspace_context(query_session, workspace_id)
+            query_orders = int(
+                query_session.execute(
+                    text("SELECT count(*) FROM orders")
+                ).scalar_one()
+            )
+            assert query_orders == admin_count(
+                workspace_id,
+                "orders",
+            )
 
     print("cross_workspace_rows=0")
     print("rls_verification=passed")

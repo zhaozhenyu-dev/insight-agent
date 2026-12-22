@@ -17,6 +17,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - PostgreSQL RLS、最小权限运行时账号和真实数据库隔离验证
 - 数据源、表、字段和指标目录及关键词检索接口
 - sqlglot SQL AST 安全校验、只读白名单、敏感字段拦截与 LIMIT 收紧
+- 独立只读查询角色、3 秒语句超时、错误分类与审计日志
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -51,8 +52,8 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 先启动 PostgreSQL 并配置 `.env`，然后执行：
 
 ```bash
-.venv/bin/python scripts/setup_rls_role.py
 PYTHONPATH=backend .venv/bin/python -m alembic upgrade head
+.venv/bin/python scripts/setup_rls_role.py
 .venv/bin/python scripts/import_demo_data.py
 .venv/bin/python scripts/seed_catalog.py
 .venv/bin/python scripts/verify_rls.py
@@ -85,6 +86,24 @@ POST /api/workspaces/{workspace_id}/sql/validate
 }
 ```
 
+只读执行接口示例：
+
+```http
+POST /api/workspaces/{workspace_id}/sql/execute
+```
+
+```json
+{
+  "sql": "SELECT SUM(paid_amount) AS gmv FROM orders WHERE status = 'paid'"
+}
+```
+
+本地演示账号注册并创建工作空间后，可以把它以 `analyst` 身份加入已有合成数据的 `tenant-a`：
+
+```bash
+.venv/bin/python scripts/grant_demo_membership.py
+```
+
 ## 安全边界
 
 1. 模型不直接计算业务数字，数据库负责确定性计算。
@@ -92,7 +111,9 @@ POST /api/workspaces/{workspace_id}/sql/validate
 3. API Key、数据库密码和 JWT 密钥不进入 Git。
 4. API 使用低权限账号，并在当前事务中设置 Workspace 上下文。
 5. 业务与目录表启用 PostgreSQL RLS，缺失上下文时默认拒绝读取。
-6. 当前为个人独立项目，不声称已有商业部署或真实企业客户。
+6. 模型生成的 SQL 经 AST 校验后，由只能读取业务表的独立数据库角色执行。
+7. 成功、拒绝和失败的 SQL 操作都写入受 RLS 保护的审计日志。
+8. 当前为个人独立项目，不声称已有商业部署或真实企业客户。
 
 ## 计划使用的技术
 

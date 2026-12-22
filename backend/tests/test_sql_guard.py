@@ -1,17 +1,25 @@
 import json
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.db.base import Base
-from app.db.session import get_db
+from app.db.session import get_db, get_query_db
 from app.main import app
+from app.models.audit import AuditLog
 from app.services.catalog_seed_service import seed_workspace_catalog
+from app.services.sql_executor_service import (
+    classify_database_error,
+    serialize_database_value,
+)
 from app.services.sql_guard_service import (
     AllowedTable,
     MAX_RESULT_ROWS,
@@ -340,6 +348,7 @@ def api_client():
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_query_db] = override_get_db
     try:
         with TestClient(app) as client:
             yield client, testing_session
@@ -466,3 +475,150 @@ def test_viewer_cannot_validate_sql_and_outsider_gets_404(api_client):
 
     assert viewer_response.status_code == 403
     assert outsider_response.status_code == 404
+
+
+def test_execute_endpoint_runs_validated_sql_and_writes_audit(api_client):
+    client, testing_session = api_client
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_seeded_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+
+    response = client.post(
+        f"/api/workspaces/{workspace_id}/sql/execute",
+        headers=headers,
+        json={"sql": "SELECT 1 AS answer"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is True
+    assert data["status"] == "success"
+    assert data["columns"] == ["answer"]
+    assert data["rows"] == [{"answer": 1}]
+    assert data["row_count"] == 1
+    assert data["error_code"] is None
+    assert data["message"] is None
+    assert data["audit_id"] > 0
+
+    with testing_session() as session:
+        audit = session.get(AuditLog, data["audit_id"])
+        assert audit is not None
+        assert audit.workspace_id == workspace_id
+        assert audit.action == "sql.execute"
+        assert audit.result == "success"
+        assert audit.details["sql"] == "SELECT 1 AS answer"
+        assert audit.details["normalized_sql"] == (
+            "SELECT 1 AS answer LIMIT 100"
+        )
+        assert audit.details["row_count"] == 1
+
+
+def test_rejected_sql_is_not_executed_and_is_audited(api_client):
+    client, testing_session = api_client
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_seeded_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+
+    response = client.post(
+        f"/api/workspaces/{workspace_id}/sql/execute",
+        headers=headers,
+        json={"sql": "DROP TABLE orders"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["success"] is False
+    assert data["status"] == "rejected"
+    assert data["rows"] == []
+    assert data["error_code"] == "sql_rejected"
+    assert data["message"] == "Only SELECT queries are allowed"
+
+    with testing_session() as session:
+        audit = session.get(AuditLog, data["audit_id"])
+        assert audit is not None
+        assert audit.result == "denied"
+        assert audit.details["reason"] == (
+            "Only SELECT queries are allowed"
+        )
+
+
+def test_viewer_cannot_execute_sql_and_outsider_gets_404(api_client):
+    client, testing_session = api_client
+    owner_headers = register_and_login(client, "owner@example.com")
+    viewer_headers = register_and_login(client, "viewer@example.com")
+    outsider_headers = register_and_login(
+        client,
+        "outsider@example.com",
+    )
+    workspace_id = create_seeded_workspace(
+        client,
+        testing_session,
+        owner_headers,
+    )
+    added = client.post(
+        f"/api/workspaces/{workspace_id}/members",
+        headers=owner_headers,
+        json={
+            "email": "viewer@example.com",
+            "role": "viewer",
+        },
+    )
+    assert added.status_code == 201
+
+    viewer_response = client.post(
+        f"/api/workspaces/{workspace_id}/sql/execute",
+        headers=viewer_headers,
+        json={"sql": "SELECT 1 AS answer"},
+    )
+    outsider_response = client.post(
+        f"/api/workspaces/{workspace_id}/sql/execute",
+        headers=outsider_headers,
+        json={"sql": "SELECT 1 AS answer"},
+    )
+
+    assert viewer_response.status_code == 403
+    assert outsider_response.status_code == 404
+
+
+def test_database_values_are_serialized_without_precision_loss():
+    assert serialize_database_value(Decimal("123.40")) == "123.40"
+    assert serialize_database_value(date(2026, 12, 22)) == "2026-12-22"
+    assert serialize_database_value(
+        datetime(2026, 12, 22, 18, 0, 0)
+    ) == "2026-12-22T18:00:00"
+    assert serialize_database_value(b"\xab\xcd") == "abcd"
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "expected_code"),
+    [
+        ("42601", "syntax_error"),
+        ("42703", "undefined_column"),
+        ("42P01", "undefined_table"),
+        ("42501", "permission_denied"),
+        ("57014", "query_timeout"),
+        ("22012", "invalid_data"),
+    ],
+)
+def test_database_errors_are_classified(sqlstate, expected_code):
+    class FakePsycopgError(Exception):
+        pass
+
+    original = FakePsycopgError("database detail")
+    original.sqlstate = sqlstate
+    error = ProgrammingError(
+        statement="SELECT 1",
+        params={},
+        orig=original,
+    )
+
+    error_code, message = classify_database_error(error)
+
+    assert error_code == expected_code
+    assert "database detail" not in message

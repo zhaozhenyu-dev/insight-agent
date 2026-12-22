@@ -37,10 +37,35 @@ AppSessionLocal = sessionmaker(
     expire_on_commit=False,
 )
 
+# 只读查询引擎：只允许执行已通过安全校验的 SELECT。
+query_engine = create_engine(
+    settings.query_database_url
+    or settings.app_database_url
+    or settings.database_url,
+    pool_pre_ping=True,
+)
+
+QuerySessionLocal = sessionmaker(
+    bind=query_engine,
+    autocommit=False,
+    autoflush=False,
+    expire_on_commit=False,
+)
+
 
 def get_db() -> Generator[Session, None, None]:
     """为每个 API 请求创建一个运行时 Session。"""
     db = AppSessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_query_db() -> Generator[Session, None, None]:
+    """为只读查询创建一个独立数据库会话。"""
+    db = QuerySessionLocal()
 
     try:
         yield db
