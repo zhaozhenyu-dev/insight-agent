@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from app.api.auth import router as auth_router
 from app.db.session import check_database_health
 
 
@@ -10,6 +11,7 @@ app = FastAPI(
     title="InsightAgent",
     version="0.1.0",
 )
+app.include_router(auth_router)
 
 
 @app.get("/health")
