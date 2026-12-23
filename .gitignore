@@ -17,6 +17,14 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 
+# Node 与前端构建缓存
+node_modules/
+.pnpm-store/
+vite.config.ts.timestamp-*
+dist/
+*.tsbuildinfo
+pnpm-debug.log*
+
 # 测试与覆盖率报告
 .coverage
 coverage.xml

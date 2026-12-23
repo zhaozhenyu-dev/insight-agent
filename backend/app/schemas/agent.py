@@ -72,6 +72,7 @@ class AgentRunResponse(BaseModel):
     steps: list[dict[str, Any]]
     step_count: int
     agent_step_count: int
+    catalog_context: dict[str, Any]
     clarification_question: str | None
     clarification_options: list[ClarificationOption]
     stop_reason: str | None

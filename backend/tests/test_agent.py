@@ -288,6 +288,10 @@ def test_agent_runs_full_graph_and_persists_trace(agent_env):
     assert data["row_count"] == 1
     assert data["input_tokens"] == 180
     assert data["output_tokens"] == 40
+    assert data["catalog_context"]["metrics"][0]["code"] == "gmv"
+    assert data["catalog_context"]["tables"][0][
+        "table_name"
+    ] == "orders"
     assert data["sql"].endswith("LIMIT 100")
     assert data["stop_reason"] == "answer_generated"
     assert data["agent_step_count"] == 4
@@ -588,6 +592,60 @@ def test_run_trace_endpoint_returns_steps(agent_env):
     assert len(trace["steps"]) == 5
     assert trace["steps"][0]["node_name"] == "search_catalog"
     assert trace["steps"][-1]["node_name"] == "generate_answer"
+
+
+def test_run_history_returns_only_current_users_recent_runs(agent_env):
+    client, testing_session, model_holder = agent_env
+    owner_headers = register_and_login(client, "owner@example.com")
+    other_headers = register_and_login(client, "other@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        owner_headers,
+    )
+    model = FakeAgentModel(
+        [
+            "SELECT paid_amount AS gmv "
+            "FROM orders WHERE status = 'paid'"
+        ]
+    )
+    model_holder["model"] = model
+    completed = run_agent_request(
+        client,
+        owner_headers,
+        workspace_id,
+        "GMV 是多少？",
+    )
+    clarification = run_agent_request(
+        client,
+        owner_headers,
+        workspace_id,
+        "销售额是多少？",
+    )
+
+    history = client.get(
+        "/api/runs?limit=10",
+        headers=owner_headers,
+    )
+    other_history = client.get(
+        "/api/runs?limit=10",
+        headers=other_headers,
+    )
+
+    assert history.status_code == 200
+    items = history.json()
+    assert len(items) == 2
+    assert {
+        item["trace_id"] for item in items
+    } == {
+        completed.json()["trace_id"],
+        clarification.json()["trace_id"],
+    }
+    assert {
+        item["status"] for item in items
+    } == {"completed", "needs_clarification"}
+    assert other_history.status_code == 200
+    assert other_history.json() == []
 
 
 def test_run_trace_is_hidden_from_other_users(agent_env):

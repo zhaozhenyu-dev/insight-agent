@@ -1137,6 +1137,13 @@ def run_agent(
             "agent_step_count",
             0,
         ),
+        "catalog_context": final_state.get(
+            "catalog_context",
+            {
+                "metrics": [],
+                "tables": [],
+            },
+        ),
         "clarification_question": final_state.get(
             "clarification_question"
         ),

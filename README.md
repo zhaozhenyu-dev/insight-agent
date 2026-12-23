@@ -23,6 +23,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - `thread_id` 澄清会话关联与 `/api/runs/{trace_id}` Trace 查询
 - 确定性 Tool Registry、结构化工具 Schema 与 12000 Token 预算
 - `/api/ask` 统一问答兼容入口
+- React + TypeScript + Vite 工作台、图表、澄清卡片、SQL 与 Trace 展示
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -33,7 +34,6 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - 混合目录检索
 - pgvector 混合检索
 - 多轮会话记忆
-- React 前端
 - Docker 与持续集成部署
 
 ## 目标能力
@@ -157,6 +157,35 @@ POST /api/ask
 ```bash
 .venv/bin/python scripts/grant_demo_membership.py
 ```
+
+## 前端运行
+
+后端启动后，在另一个终端运行：
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+打开：`http://127.0.0.1:5173`
+
+生产构建检查：
+
+```bash
+pnpm build
+```
+
+前端通过 Vite 代理访问 `/api`。工作台包含：
+
+- 注册、登录与登录态恢复
+- Workspace 切换和角色显示
+- 自然语言提问与示例问题
+- 销售额等指标口径澄清交互
+- 最终回答、数据表、柱状图与折线图
+- 最终 SQL、指标定义和来源表
+- Agent 五步执行轨迹、工具调用、Token 和耗时
+- 最近运行历史与完整 Trace 回放
 
 ## 安全边界
 

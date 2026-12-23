@@ -37,3 +37,22 @@ class RunTraceResponse(BaseModel):
     elapsed_ms: int
     created_at: datetime
     steps: list[RunStepResponse]
+
+
+class RunHistoryItem(BaseModel):
+    """历史运行列表中的摘要项。"""
+
+    run_id: int
+    trace_id: str
+    thread_id: str
+    workspace_id: int
+    question: str
+    selected_metric_code: str | None
+    status: str
+    answer: str | None
+    stop_reason: str | None
+    error_code: str | None
+    input_tokens: int
+    output_tokens: int
+    elapsed_ms: int
+    created_at: datetime
