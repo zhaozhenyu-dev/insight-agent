@@ -176,6 +176,12 @@ pnpm dev
 pnpm build
 ```
 
+前端自动化测试：
+
+```bash
+pnpm test
+```
+
 前端通过 Vite 代理访问 `/api`。工作台包含：
 
 - 注册、登录与登录态恢复
