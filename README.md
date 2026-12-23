@@ -325,6 +325,9 @@ docker compose up --build --detach
 
 ### Render 免费云部署
 
+在线 Demo：[`https://insight-agent-demo.onrender.com`](https://insight-agent-demo.onrender.com)  
+免费 Web 服务空闲后会休眠，首次打开可能需要等待唤醒。
+
 仓库包含 [`render.yaml`](render.yaml) 和用于云端单容器运行的
 [`Dockerfile.render`](Dockerfile.render)。在 Render 中创建 Blueprint
 后会自动创建：
@@ -446,8 +449,8 @@ GET /metrics
 - 运行历史保存回答、SQL 和 Trace；为减少业务数据副本，不长期保存完整 rows。
 - 前端 Token 存在 localStorage，仅适合本地演示；生产应改为短期 Access Token、HttpOnly Cookie 与 CSP。
 - Docker Compose 默认账号密码只用于本地演示，不应直接用于公网生产。
-- GitHub Actions 工作流已在本机通过等价 Docker 冒烟验证，但远端 Actions 需要推送到 GitHub 后触发。
-- 当前没有公网部署地址，演示方式为本地 Docker Compose 或本地开发环境。
+- GitHub Actions 已在 GitHub 上运行，后端测试、PostgreSQL 集成、前端构建和 Docker 全栈冒烟均作为自动检查执行。
+- 公开 Demo 已部署在 Render 免费实例；空闲时会休眠，免费 PostgreSQL 有 30 天期限，不是生产级 SLA。
 - 尚未正式录制最终 2—3 分钟演示视频；操作脚本见 `docs/demo-script.md`。
 
 ## 计划使用的技术
