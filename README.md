@@ -24,6 +24,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - 确定性 Tool Registry、结构化工具 Schema 与 12000 Token 预算
 - `/api/ask` 统一问答兼容入口
 - React + TypeScript + Vite 工作台、图表、澄清卡片、SQL 与 Trace 展示
+- Docker Compose 全栈容器与 GitHub Actions CI 工作流
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -34,7 +35,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - 混合目录检索
 - pgvector 混合检索
 - 多轮会话记忆
-- Docker 与持续集成部署
+- 生产云环境部署
 
 ## 目标能力
 
@@ -192,6 +193,62 @@ pnpm test
 - 最终 SQL、指标定义和来源表
 - Agent 五步执行轨迹、工具调用、Token 和耗时
 - 最近运行历史与完整 Trace 回放
+
+## Docker Compose
+
+需要先安装并启动 Docker Desktop/Engine。Compose 会启动：
+
+- PostgreSQL 18；
+- 自动执行迁移、角色授权、合成数据、目录和演示账号初始化的 FastAPI；
+- Nginx 托管的 React 生产构建，并代理 `/api`。
+
+启动：
+
+```bash
+docker compose up --build --detach
+```
+
+访问：
+
+- 工作台：`http://127.0.0.1:5173`
+- Swagger：`http://127.0.0.1:8000/docs`
+- Prometheus：`http://127.0.0.1:8000/metrics`
+
+前端代理 API 使用的默认演示账号：
+
+```text
+demo-user-1@example.com
+DemoPass123!
+```
+
+该账号只用于本地 Compose 演示，可通过 `DEMO_USER_EMAIL`、`DEMO_USER_PASSWORD` 覆盖。
+
+若本机 8000/5173 已被其他进程占用，可更换宿主端口：
+
+```bash
+BACKEND_PORT=18000 FRONTEND_PORT=15173 docker compose up --build --detach
+```
+
+停止并保留数据库：
+
+```bash
+docker compose down
+```
+
+停止并删除测试数据库卷：
+
+```bash
+docker compose down --volumes
+```
+
+`.env` 中的 `LLM_API_KEY` 会注入后端容器；未配置时服务仍可启动，Agent 调用模型会返回 503。
+
+GitHub Actions 工作流位于 `.github/workflows/ci.yml`，执行：
+
+- 后端 112 个测试；
+- PostgreSQL 迁移、RLS 角色授权、合成数据与隔离验证；
+- 前端 8 个 Vitest 测试和生产构建；
+- Docker 镜像构建、Compose 全栈启动和健康检查。
 
 ## 自动评测
 

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import sys
+import os
 from pathlib import Path
 
+from psycopg import sql
 from sqlalchemy import text
 
 
@@ -14,6 +16,24 @@ from app.db.session import admin_engine  # noqa: E402
 
 APP_ROLE = "insight_agent_app"
 READONLY_ROLE = "insight_agent_readonly"
+
+
+def apply_role_password(
+    connection,
+    role_name: str,
+    password: str | None,
+) -> bool:
+    """在容器环境中设置普通角色密码；本地 trust 环境可不设置。"""
+    if not password:
+        return False
+    raw_connection = connection.connection.driver_connection
+    password_literal = sql.Literal(password).as_string(
+        raw_connection
+    )
+    connection.exec_driver_sql(
+        f"ALTER ROLE {role_name} PASSWORD {password_literal}"
+    )
+    return True
 
 
 def main() -> None:
@@ -72,6 +92,17 @@ def main() -> None:
                 )
             )
 
+        app_password_set = apply_role_password(
+            connection,
+            APP_ROLE,
+            os.getenv("APP_DATABASE_PASSWORD"),
+        )
+        query_password_set = apply_role_password(
+            connection,
+            READONLY_ROLE,
+            os.getenv("QUERY_DATABASE_PASSWORD"),
+        )
+
         # 身份与成员管理需要写入。
         connection.execute(
             text(
@@ -125,6 +156,11 @@ def main() -> None:
 
     print(f"app_role={APP_ROLE}")
     print(f"readonly_role={READONLY_ROLE}")
+    print(f"app_password_set={str(app_password_set).lower()}")
+    print(
+        "query_password_set="
+        f"{str(query_password_set).lower()}"
+    )
     print("rls_bypass=false")
     print("privileges=least_privilege")
 

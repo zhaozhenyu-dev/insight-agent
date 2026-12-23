@@ -1,0 +1,67 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: insight_agent
+      POSTGRES_USER: insight_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insight_admin_dev_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U insight_admin -d insight_agent
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://insight_admin:${POSTGRES_PASSWORD:-insight_admin_dev_password}@db:5432/insight_agent
+      APP_DATABASE_URL: postgresql+psycopg://insight_agent_app:${APP_DATABASE_PASSWORD:-insight_app_dev_password}@db:5432/insight_agent
+      QUERY_DATABASE_URL: postgresql+psycopg://insight_agent_readonly:${QUERY_DATABASE_PASSWORD:-insight_query_dev_password}@db:5432/insight_agent
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:-insight_app_dev_password}
+      QUERY_DATABASE_PASSWORD: ${QUERY_DATABASE_PASSWORD:-insight_query_dev_password}
+      JWT_SECRET: ${JWT_SECRET:-compose-local-jwt-secret-at-least-thirty-two-bytes}
+      JWT_ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 60
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-demo-user-1@example.com}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-DemoPass123!}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
