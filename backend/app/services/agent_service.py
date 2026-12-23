@@ -39,6 +39,7 @@ class AgentState(TypedDict, total=False):
     question: str
     selected_metric_code: str | None
     trace_id: str
+    thread_id: str
     route: str
     status: str
     stop_reason: str | None
@@ -253,6 +254,7 @@ def persist_agent_trace(
     set_workspace_context(session, workspace_id)
     run = QueryRun(
         trace_id=state["trace_id"],
+        thread_id=state["thread_id"],
         workspace_id=workspace_id,
         user_id=user_id,
         question=state["question"],
@@ -825,10 +827,12 @@ def run_agent(
     user_id: int,
     question: str,
     selected_metric_code: str | None = None,
+    thread_id: str | None = None,
 ) -> dict[str, Any]:
     """运行受控 Agent，持久化 Trace，并返回结构化结果。"""
     started = perf_counter()
     trace_id = str(uuid4())
+    current_thread_id = thread_id or str(uuid4())
     graph = build_agent_graph(
         model=model,
         app_session=app_session,
@@ -840,6 +844,7 @@ def run_agent(
         "question": question,
         "selected_metric_code": selected_metric_code,
         "trace_id": trace_id,
+        "thread_id": current_thread_id,
         "steps": [],
         "step_count": 0,
         "agent_step_count": 0,
@@ -891,6 +896,7 @@ def run_agent(
     return {
         "run_id": final_state["run_id"],
         "trace_id": trace_id,
+        "thread_id": current_thread_id,
         "status": final_state.get("status", "failed"),
         "answer": final_state.get("answer"),
         "sql": (

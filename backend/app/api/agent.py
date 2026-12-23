@@ -59,5 +59,6 @@ def run(
         user_id=access.membership.user_id,
         question=payload.question,
         selected_metric_code=payload.selected_metric_code,
+        thread_id=payload.thread_id,
     )
     return AgentRunResponse(**result)

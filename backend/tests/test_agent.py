@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -224,6 +225,7 @@ def run_agent_request(
     workspace_id: int,
     question: str,
     selected_metric_code: str | None = None,
+    thread_id: str | None = None,
 ):
     return client.post(
         f"/api/workspaces/{workspace_id}/agent/run",
@@ -231,6 +233,7 @@ def run_agent_request(
         json={
             "question": question,
             "selected_metric_code": selected_metric_code,
+            "thread_id": thread_id,
         },
     )
 
@@ -288,6 +291,7 @@ def test_agent_runs_full_graph_and_persists_trace(agent_env):
         run = session.get(QueryRun, data["run_id"])
         assert run is not None
         assert run.trace_id == data["trace_id"]
+        assert run.thread_id == data["thread_id"]
         assert run.status == "completed"
         steps = list(
             session.scalars(
@@ -369,6 +373,168 @@ def test_selected_metric_resumes_and_filters_catalog(agent_env):
             "catalog_context"
         ]["metrics"]
     ] == ["paid_sales_amount"]
+
+
+def test_thread_id_links_clarification_and_resumed_run(agent_env):
+    client, testing_session, model_holder = agent_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+    thread_id = str(uuid4())
+    model = FakeAgentModel(
+        [
+            "SELECT SUM(paid_amount) AS gmv "
+            "FROM orders WHERE status = 'paid'"
+        ],
+        answer="支付销售额为 80.00 元。",
+    )
+    model_holder["model"] = model
+
+    clarification = run_agent_request(
+        client,
+        headers,
+        workspace_id,
+        "销售额是多少？",
+        thread_id=thread_id,
+    )
+    resumed = run_agent_request(
+        client,
+        headers,
+        workspace_id,
+        "销售额是多少？",
+        selected_metric_code="paid_sales_amount",
+        thread_id=thread_id,
+    )
+
+    assert clarification.status_code == 200
+    assert clarification.json()["status"] == "needs_clarification"
+    assert clarification.json()["thread_id"] == thread_id
+    assert resumed.status_code == 200
+    assert resumed.json()["status"] == "completed"
+    assert resumed.json()["thread_id"] == thread_id
+
+    with testing_session() as session:
+        runs = list(
+            session.scalars(
+                select(QueryRun)
+                .where(QueryRun.thread_id == thread_id)
+                .order_by(QueryRun.id)
+            ).all()
+        )
+        assert [run.status for run in runs] == [
+            "needs_clarification",
+            "completed",
+        ]
+        assert runs[0].trace_id != runs[1].trace_id
+
+
+def test_invalid_thread_id_is_rejected(agent_env):
+    client, testing_session, model_holder = agent_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+    model_holder["model"] = FakeAgentModel([])
+
+    response = run_agent_request(
+        client,
+        headers,
+        workspace_id,
+        "GMV 是多少？",
+        thread_id="not-a-uuid",
+    )
+
+    assert response.status_code == 422
+
+
+def test_run_trace_endpoint_returns_steps(agent_env):
+    client, testing_session, model_holder = agent_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+    model = FakeAgentModel(
+        [
+            "SELECT paid_amount AS gmv "
+            "FROM orders WHERE status = 'paid'"
+        ]
+    )
+    model_holder["model"] = model
+    agent_response = run_agent_request(
+        client,
+        headers,
+        workspace_id,
+        "GMV 是多少？",
+    )
+    trace_id = agent_response.json()["trace_id"]
+
+    trace_response = client.get(
+        f"/api/runs/{trace_id}",
+        headers=headers,
+    )
+
+    assert trace_response.status_code == 200
+    trace = trace_response.json()
+    assert trace["trace_id"] == trace_id
+    assert trace["thread_id"] == agent_response.json()["thread_id"]
+    assert trace["status"] == "completed"
+    assert trace["answer"] == agent_response.json()["answer"]
+    assert len(trace["steps"]) == 5
+    assert trace["steps"][0]["node_name"] == "search_catalog"
+    assert trace["steps"][-1]["node_name"] == "generate_answer"
+
+
+def test_run_trace_is_hidden_from_other_users(agent_env):
+    client, testing_session, model_holder = agent_env
+    owner_headers = register_and_login(client, "owner@example.com")
+    viewer_headers = register_and_login(client, "viewer@example.com")
+    outsider_headers = register_and_login(
+        client,
+        "outsider@example.com",
+    )
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        owner_headers,
+    )
+    added = client.post(
+        f"/api/workspaces/{workspace_id}/members",
+        headers=owner_headers,
+        json={
+            "email": "viewer@example.com",
+            "role": "viewer",
+        },
+    )
+    assert added.status_code == 201
+    model_holder["model"] = FakeAgentModel(
+        ["SELECT paid_amount AS gmv FROM orders"]
+    )
+    agent_response = run_agent_request(
+        client,
+        owner_headers,
+        workspace_id,
+        "GMV 是多少？",
+    )
+    trace_id = agent_response.json()["trace_id"]
+
+    viewer_response = client.get(
+        f"/api/runs/{trace_id}",
+        headers=viewer_headers,
+    )
+    outsider_response = client.get(
+        f"/api/runs/{trace_id}",
+        headers=outsider_headers,
+    )
+
+    assert viewer_response.status_code == 404
+    assert outsider_response.status_code == 404
 
 
 def test_invalid_sql_is_repaired_once(agent_env):

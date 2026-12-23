@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -13,6 +14,10 @@ class AgentRunRequest(BaseModel):
         default=None,
         max_length=64,
     )
+    thread_id: str | None = Field(
+        default=None,
+        max_length=36,
+    )
 
     @field_validator("question")
     @classmethod
@@ -21,6 +26,19 @@ class AgentRunRequest(BaseModel):
         if not normalized:
             raise ValueError("Question cannot be blank")
         return normalized
+
+    @field_validator("thread_id")
+    @classmethod
+    def normalize_thread_id(
+        cls,
+        value: str | None,
+    ) -> str | None:
+        if value is None:
+            return None
+        try:
+            return str(UUID(value))
+        except ValueError as exc:
+            raise ValueError("thread_id must be a UUID") from exc
 
 
 class ClarificationOption(BaseModel):
@@ -36,6 +54,7 @@ class AgentRunResponse(BaseModel):
 
     run_id: int
     trace_id: str
+    thread_id: str
     status: str
     answer: str | None
     sql: str | None

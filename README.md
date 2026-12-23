@@ -20,6 +20,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - 独立只读查询角色、3 秒语句超时、错误分类与审计日志
 - LangGraph 状态图、指标歧义澄清、SQL 有限修复、回答生成与 Trace
 - query_runs、agent_steps 运行记录及 Workspace RLS
+- `thread_id` 澄清会话关联与 `/api/runs/{trace_id}` Trace 查询
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -109,7 +110,8 @@ POST /api/workspaces/{workspace_id}/agent/run
 ```json
 {
   "question": "支付销售额是多少？",
-  "selected_metric_code": null
+  "selected_metric_code": null,
+  "thread_id": null
 }
 ```
 
@@ -118,9 +120,18 @@ POST /api/workspaces/{workspace_id}/agent/run
 ```json
 {
   "question": "销售额是多少？",
-  "selected_metric_code": "paid_sales_amount"
+  "selected_metric_code": "paid_sales_amount",
+  "thread_id": "第一次响应返回的 thread_id"
 }
 ```
+
+查看自己的完整执行 Trace：
+
+```http
+GET /api/runs/{trace_id}
+```
+
+只能查询当前用户自己发起的运行，不能通过 Trace ID 查看其他用户的运行记录。
 
 本地演示账号注册并创建工作空间后，可以把它以 `analyst` 身份加入已有合成数据的 `tenant-a`：
 

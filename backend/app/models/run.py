@@ -28,6 +28,10 @@ class QueryRun(Base):
         unique=True,
         index=True,
     )
+    thread_id: Mapped[str] = mapped_column(
+        String(36),
+        index=True,
+    )
     workspace_id: Mapped[int] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"),
         index=True,

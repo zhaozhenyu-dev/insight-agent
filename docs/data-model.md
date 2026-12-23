@@ -113,6 +113,7 @@
 - `trace_id`（跨步骤追踪编号）
 - `workspace_id`（工作空间编号）
 - `user_id`（用户编号）
+- `thread_id`（同一澄清对话的会话编号）
 - `question`（原始问题）
 - `selected_metric_code`（用户确认的指标编码）
 - `status`（completed、needs_clarification、no_results 或 failed）
