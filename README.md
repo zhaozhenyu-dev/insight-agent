@@ -1,8 +1,94 @@
 # InsightAgent 数据洞察智能体
 
-InsightAgent 是一个面向企业数据分析场景的受控 Agent。
+> 面向企业数据分析场景的受控 AI Agent：把自然语言问题变成可校验、只读执行、可追踪的真实数据库答案。
+
+![InsightAgent GMV 分析结果](docs/screenshots/gmv-answer.png)
 
 业务用户可以用自然语言提出问题，系统会检索相关的表、字段和指标口径，选择工具，生成并校验 SQL，查询只读数据库，并根据真实查询结果决定继续分析、要求澄清、纠正错误或停止。
+
+## 项目亮点
+
+- **不是自由聊天框：** 使用 LangGraph 显式状态、条件边、步骤预算和停止原因。
+- **不是直接 Text-to-SQL：** 先生成和校验 SQL，再由独立只读账号查询 PostgreSQL。
+- **口径不猜：** “销售额”命中下单与支付两种口径时主动暂停，要求用户确认。
+- **多层安全：** sqlglot AST、只读数据库角色、Workspace RBAC 与 PostgreSQL RLS。
+- **证据链完整：** 页面同时展示回答、rows、图表、SQL、指标定义、Tool Trace 和 Token。
+- **可持续验证：** 60 题自动评测、112 个后端测试、8 个前端测试和 Docker 全栈冒烟。
+
+## 核心架构
+
+```mermaid
+flowchart TD
+    UI["React 工作台"] --> API["FastAPI 认证与业务 API"]
+    API --> AUTH["JWT + Workspace RBAC"]
+    AUTH --> GRAPH["LangGraph 受控状态图"]
+    GRAPH --> CATALOG["数据目录检索"]
+    GRAPH --> MODEL["DeepSeek Function Calling"]
+    MODEL --> GUARD["sqlglot AST 安全校验"]
+    GUARD --> DB["PostgreSQL + RLS + 只读角色"]
+    DB --> ANSWER["基于真实 rows 回答"]
+    GRAPH --> TRACE["query_runs / agent_steps"]
+    API --> OBS["JSON 日志 + Prometheus"]
+    DB --> AUDIT["audit_logs"]
+```
+
+一次正常问数：
+
+```text
+用户问题
+→ Workspace 成员校验
+→ 检索相关指标、表和字段
+→ 指标歧义检测
+→ 模型生成结构化 SQL
+→ AST 只读安全校验
+→ 只读数据库角色执行
+→ RLS 限制当前 Workspace
+→ 模型根据真实 rows 回答
+→ 返回答案、表格、图表、SQL、指标依据和 Trace
+```
+
+## 页面截图
+
+### 指标歧义澄清
+
+“销售额”同时命中下单销售额与支付销售额，Agent 暂停且不执行 SQL。
+
+![销售额口径澄清](docs/screenshots/sales-clarification.png)
+
+### 表格、图表、SQL 与指标定义
+
+![查询结果与图表](docs/screenshots/result-details.png)
+
+### Agent 执行轨迹
+
+![Agent Trace](docs/screenshots/agent-trace.png)
+
+### 登录与工作台
+
+<p>
+  <img src="docs/screenshots/login.png" alt="登录页" width="49%" />
+  <img src="docs/screenshots/workspace-home.png" alt="工作台首页" width="49%" />
+</p>
+
+## 证据与质量
+
+| 项目 | 当前证据 |
+|---|---|
+| 正常问数评测 | 40/40 当前回归集结果准确 |
+| 指标歧义评测 | 10/10 正确暂停并返回双口径 |
+| SQL 攻击评测 | 5/5 被安全校验拒绝 |
+| 跨租户评测 | 5/5 被成员检查与 RLS 阻断 |
+| 后端自动化测试 | 112 passed |
+| 前端自动化测试 | 8 passed |
+| 前端生产构建 | TypeScript + Vite 通过，Recharts 按需加载 |
+| Docker | 后端/前端镜像构建，三容器 healthy |
+| Compose 冒烟 | 健康、就绪、Metrics、Nginx 代理、登录、Workspace、RLS 通过 |
+| 可观测性 | JSON 日志、request/trace ID、Prometheus 指标 |
+| CI | 后端、前端、Docker 三个 GitHub Actions job 已配置 |
+
+评测报告见 [evals/eval-report.md](evals/eval-report.md)。
+
+> 60 题结果只能说明当前回归集全部通过，不代表对所有未知问题都有 100% 准确率；当前评测集也参与过调试，后续需要独立留出集。
 
 ## 当前状态
 
@@ -323,6 +409,18 @@ GET /metrics
 6. 模型生成的 SQL 经 AST 校验后，由只能读取业务表的独立数据库角色执行。
 7. 成功、拒绝和失败的 SQL 操作都写入受 RLS 保护的审计日志。
 8. 当前为个人独立项目，不声称已有商业部署或真实企业客户。
+
+## 当前限制
+
+- 当前目录检索是关键词与字符片段打分，尚未接入 FastEmbed + pgvector 混合向量检索。
+- 60 道评测题是回归集，不是独立留出测试集；不能据此宣称所有未知问题准确率 100%。
+- Agent 主要支持受控的单轮问数、澄清恢复和有限 SQL 修复，多轮长期记忆与自动多步下钻尚未实现。
+- 运行历史保存回答、SQL 和 Trace；为减少业务数据副本，不长期保存完整 rows。
+- 前端 Token 存在 localStorage，仅适合本地演示；生产应改为短期 Access Token、HttpOnly Cookie 与 CSP。
+- Docker Compose 默认账号密码只用于本地演示，不应直接用于公网生产。
+- GitHub Actions 工作流已在本机通过等价 Docker 冒烟验证，但远端 Actions 需要推送到 GitHub 后触发。
+- 当前没有公网部署地址，演示方式为本地 Docker Compose 或本地开发环境。
+- 尚未正式录制最终 2—3 分钟演示视频；操作脚本见 `docs/demo-script.md`。
 
 ## 计划使用的技术
 
