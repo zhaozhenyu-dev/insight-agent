@@ -323,6 +323,20 @@ docker compose up --build --detach
 - 前端隐藏注册入口，并预填固定演示账号；
 - 本地开发默认仍保留注册功能，不受影响。
 
+### Render 免费云部署
+
+仓库包含 [`render.yaml`](render.yaml) 和用于云端单容器运行的
+[`Dockerfile.render`](Dockerfile.render)。在 Render 中创建 Blueprint
+后会自动创建：
+
+- 一个免费 PostgreSQL 数据库；
+- 一个免费 Docker Web Service；
+- 登录页预填演示账号，关闭公开注册；
+- 首次启动自动执行迁移、RLS 角色授权、合成数据、目录和演示账号初始化。
+
+创建 Blueprint 时只需在控制台填写 `LLM_API_KEY`。免费 Web 服务空闲后会休眠，
+首次打开需要等待唤醒；免费 PostgreSQL 有 30 天期限，到期前需要升级或重新创建。
+
 若本机 8000/5173 已被其他进程占用，可更换宿主端口：
 
 ```bash

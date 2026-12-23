@@ -1,0 +1,40 @@
+databases:
+  - name: insight-agent-db
+    databaseName: insight_agent
+    user: insight_admin
+    plan: free
+
+services:
+  - type: web
+    name: insight-agent-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: insight-agent-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_DATABASE_PASSWORD
+        generateValue: true
+      - key: QUERY_DATABASE_PASSWORD
+        generateValue: true
+      - key: PUBLIC_REGISTRATION_ENABLED
+        value: "false"
+      - key: DEMO_USER_EMAIL
+        value: demo-user-1@example.com
+      - key: DEMO_USER_PASSWORD
+        value: DemoPass123!
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.deepseek.com/v1
+      - key: LLM_MODEL
+        value: deepseek-chat
+      - key: LLM_TEMPERATURE
+        value: "0"
+      - key: LLM_TIMEOUT_SECONDS
+        value: "30"
