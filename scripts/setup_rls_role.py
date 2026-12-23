@@ -57,14 +57,6 @@ def main() -> None:
                             NOCREATEROLE
                             NOREPLICATION
                             NOBYPASSRLS;
-                        ELSE
-                            ALTER ROLE {role_name}
-                            LOGIN
-                            NOSUPERUSER
-                            NOCREATEDB
-                            NOCREATEROLE
-                            NOREPLICATION
-                            NOBYPASSRLS;
                         END IF;
                     END
                     $$;
@@ -90,6 +82,32 @@ def main() -> None:
                     "GRANT USAGE ON SCHEMA public "
                     f"TO {role_name}"
                 )
+            )
+
+        unsafe_role = connection.execute(
+            text(
+                """
+                SELECT rolname
+                FROM pg_roles
+                WHERE rolname IN (:app_role, :readonly_role)
+                  AND (
+                    rolsuper
+                    OR rolcreatedb
+                    OR rolcreaterole
+                    OR rolreplication
+                    OR rolbypassrls
+                  )
+                LIMIT 1
+                """
+            ),
+            {
+                "app_role": APP_ROLE,
+                "readonly_role": READONLY_ROLE,
+            },
+        ).scalar_one_or_none()
+        if unsafe_role is not None:
+            raise RuntimeError(
+                f"runtime role {unsafe_role} has unsafe PostgreSQL attributes"
             )
 
         app_password_set = apply_role_password(
