@@ -22,3 +22,8 @@ pwdlib[argon2]>=0.2,<1.0
 
 # SQL（SQL 语法解析与安全校验）
 sqlglot>=26.0,<30.0
+
+# Agent（受控状态图与模型调用）
+langgraph>=1.0,<2.0
+langchain-core>=1.0,<2.0
+langchain-openai>=1.0,<2.0

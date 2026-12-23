@@ -39,6 +39,30 @@ Trace（执行追踪）、日志、评测与监控
   → 返回图表、结论、SQL、指标定义和 Trace
 ```
 
+## 当前受控 Agent 状态图
+
+```text
+START
+  → search_catalog
+      ├─ 多个指标口径 → clarify → END
+      ├─ 无匹配资产 → no_results → END
+      └─ 候选资产明确
+           → generate_sql
+           → validate_sql
+               ├─ 不通过且仍有修复预算 → generate_sql
+               ├─ 不通过且预算耗尽 → fail → END
+               └─ 通过
+                    → execute_sql
+                        ├─ 可修复数据库错误 → generate_sql
+                        ├─ 超时或不可修复错误 → fail → END
+                        └─ 成功
+                             → generate_answer → END
+```
+
+- 模型只生成 SQL 和基于数据库行组织回答，不直接访问数据库。
+- 目录检索、歧义识别、AST 校验、只读执行和停止条件由确定性代码控制。
+- 每次运行保存 `query_runs` 和 `agent_steps`，记录状态、SQL、结果摘要、耗时与停止原因。
+
 ## 三个明确不做
 
 1. 不训练基础大模型。

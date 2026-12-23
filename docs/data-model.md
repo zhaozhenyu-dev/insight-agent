@@ -110,27 +110,29 @@
 ### query_runs（查询运行记录）
 
 - `id`（编号）
+- `trace_id`（跨步骤追踪编号）
 - `workspace_id`（工作空间编号）
 - `user_id`（用户编号）
-- `thread_id`（会话编号）
 - `question`（原始问题）
-- `status`（状态）
-- `finish_reason`（结束原因）
-- `started_at`（开始时间）
-- `finished_at`（结束时间）
-- `input_tokens`（输入 Token 数）
-- `output_tokens`（输出 Token 数）
-- `estimated_cost`（估算成本）
+- `selected_metric_code`（用户确认的指标编码）
+- `status`（completed、needs_clarification、no_results 或 failed）
+- `answer`（最终回答）
+- `final_sql`（最终 SQL）
+- `stop_reason`（停止原因）
+- `error_code`（稳定错误码）
+- `elapsed_ms`（总耗时毫秒）
+- `created_at`（创建时间）
 
 ### agent_steps（Agent 执行步骤）
 
 - `id`（编号）
 - `run_id`（运行记录编号）
+- `workspace_id`（工作空间编号，用于 RLS）
 - `step_no`（步骤序号）
-- `tool_name`（工具名称）
-- `status`（状态）
-- `args_json`（参数）
-- `result_summary`（结果摘要）
+- `node_name`（LangGraph 节点名称）
+- `status`（节点状态）
+- `summary`（中文执行摘要）
+- `details`（结构化工具结果，不含模型思维链）
 - `elapsed_ms`（耗时毫秒）
 - `created_at`（创建时间）
 

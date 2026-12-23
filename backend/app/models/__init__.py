@@ -13,8 +13,10 @@ from app.models.catalog import (
     Metric,
 )
 from app.models.identity import Membership, User, Workspace
+from app.models.run import AgentStep, QueryRun
 
 __all__ = [
+    "AgentStep",
     "AuditLog",
     "CatalogColumn",
     "CatalogTable",
@@ -24,6 +26,7 @@ __all__ = [
     "Metric",
     "Order",
     "OrderItem",
+    "QueryRun",
     "Refund",
     "Region",
     "User",

@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from app.api.agent import router as agent_router
 from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.sql import router as sql_router
@@ -18,6 +19,7 @@ app.include_router(auth_router)
 app.include_router(workspaces_router)
 app.include_router(catalog_router)
 app.include_router(sql_router)
+app.include_router(agent_router)
 
 
 @app.get("/health")

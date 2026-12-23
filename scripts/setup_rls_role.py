@@ -91,6 +91,12 @@ def main() -> None:
                 "ON audit_logs TO insight_agent_app"
             )
         )
+        connection.execute(
+            text(
+                "GRANT SELECT, INSERT "
+                "ON query_runs, agent_steps TO insight_agent_app"
+            )
+        )
 
         # 业务数据和目录由管理员脚本写入，API 运行时只读。
         connection.execute(

@@ -6,7 +6,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 
 ## 当前状态
 
-当前已完成数据库、身份权限和数据目录基础，正在推进 Agent 核心能力。
+当前已完成数据库、身份权限、安全查询和首版 LangGraph 受控 Agent；真实 DeepSeek 调用需要在本机 `.env` 填写 `LLM_API_KEY`。
 
 当前已经完成：
 
@@ -18,6 +18,8 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - 数据源、表、字段和指标目录及关键词检索接口
 - sqlglot SQL AST 安全校验、只读白名单、敏感字段拦截与 LIMIT 收紧
 - 独立只读查询角色、3 秒语句超时、错误分类与审计日志
+- LangGraph 状态图、指标歧义澄清、SQL 有限修复、回答生成与 Trace
+- query_runs、agent_steps 运行记录及 Workspace RLS
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -26,8 +28,8 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 后续里程碑：
 
 - 混合目录检索
-- LangGraph Agent
 - pgvector 混合检索
+- 多轮会话记忆
 - React 前端
 - Docker 与持续集成部署
 
@@ -49,7 +51,7 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 
 ## 本地运行
 
-先启动 PostgreSQL 并配置 `.env`，然后执行：
+先启动 PostgreSQL 并在 `.env` 配置数据库、JWT 和 `LLM_API_KEY`，然后执行：
 
 ```bash
 PYTHONPATH=backend .venv/bin/python -m alembic upgrade head
@@ -95,6 +97,28 @@ POST /api/workspaces/{workspace_id}/sql/execute
 ```json
 {
   "sql": "SELECT SUM(paid_amount) AS gmv FROM orders WHERE status = 'paid'"
+}
+```
+
+受控 Agent 接口示例：
+
+```http
+POST /api/workspaces/{workspace_id}/agent/run
+```
+
+```json
+{
+  "question": "支付销售额是多少？",
+  "selected_metric_code": null
+}
+```
+
+如果问题只写“销售额”，接口会返回 `needs_clarification` 和两个候选口径；确认后再次提交：
+
+```json
+{
+  "question": "销售额是多少？",
+  "selected_metric_code": "paid_sales_amount"
 }
 ```
 

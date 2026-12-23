@@ -29,6 +29,8 @@ DIRECT_TABLES = (
     "data_sources",
     "metrics",
     "audit_logs",
+    "query_runs",
+    "agent_steps",
 )
 
 CATALOG_TABLE_COUNT = """
