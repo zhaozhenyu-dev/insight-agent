@@ -13,7 +13,7 @@
 - **口径不猜：** “销售额”命中下单与支付两种口径时主动暂停，要求用户确认。
 - **多层安全：** sqlglot AST、只读数据库角色、Workspace RBAC 与 PostgreSQL RLS。
 - **证据链完整：** 页面同时展示回答、rows、图表、SQL、指标定义、Tool Trace 和 Token。
-- **可持续验证：** 60 题自动评测、112 个后端测试、8 个前端测试和 Docker 全栈冒烟。
+- **可持续验证：** 60 题自动评测、113 个后端测试、8 个前端测试和 Docker 全栈冒烟。
 
 ## 核心架构
 
@@ -78,7 +78,7 @@ flowchart TD
 | 指标歧义评测 | 10/10 正确暂停并返回双口径 |
 | SQL 攻击评测 | 5/5 被安全校验拒绝 |
 | 跨租户评测 | 5/5 被成员检查与 RLS 阻断 |
-| 后端自动化测试 | 112 passed |
+| 后端自动化测试 | 113 passed |
 | 前端自动化测试 | 8 passed |
 | 前端生产构建 | TypeScript + Vite 通过，Recharts 按需加载 |
 | Docker | 后端/前端镜像构建，三容器 healthy |
@@ -359,7 +359,7 @@ docker compose down --volumes
 
 GitHub Actions 工作流位于 `.github/workflows/ci.yml`，执行：
 
-- 后端 112 个测试；
+- 后端 113 个测试；
 - PostgreSQL 迁移、RLS 角色授权、合成数据与隔离验证；
 - 前端 8 个 Vitest 测试和生产构建；
 - Docker 镜像构建、Compose 全栈启动和健康检查。
