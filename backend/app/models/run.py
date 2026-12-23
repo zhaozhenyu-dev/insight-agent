@@ -56,6 +56,16 @@ class QueryRun(Base):
         String(64),
         nullable=True,
     )
+    input_tokens: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+    )
+    output_tokens: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+    )
     elapsed_ms: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

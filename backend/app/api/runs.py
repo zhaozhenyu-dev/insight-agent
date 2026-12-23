@@ -76,6 +76,8 @@ def read_run(
         final_sql=run.final_sql,
         stop_reason=run.stop_reason,
         error_code=run.error_code,
+        input_tokens=run.input_tokens,
+        output_tokens=run.output_tokens,
         elapsed_ms=run.elapsed_ms,
         created_at=run.created_at,
         steps=[

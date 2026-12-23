@@ -3,7 +3,10 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from app.api.agent import router as agent_router
+from app.api.agent import (
+    compat_router as ask_router,
+    router as agent_router,
+)
 from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.runs import router as runs_router
@@ -21,6 +24,7 @@ app.include_router(workspaces_router)
 app.include_router(catalog_router)
 app.include_router(sql_router)
 app.include_router(agent_router)
+app.include_router(ask_router)
 app.include_router(runs_router)
 
 

@@ -121,6 +121,8 @@
 - `final_sql`（最终 SQL）
 - `stop_reason`（停止原因）
 - `error_code`（稳定错误码）
+- `input_tokens`（模型输入 Token 总数）
+- `output_tokens`（模型输出 Token 总数）
 - `elapsed_ms`（总耗时毫秒）
 - `created_at`（创建时间）
 

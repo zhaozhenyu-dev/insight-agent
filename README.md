@@ -21,6 +21,8 @@ InsightAgent 是一个面向企业数据分析场景的受控 Agent。
 - LangGraph 状态图、指标歧义澄清、SQL 有限修复、回答生成与 Trace
 - query_runs、agent_steps 运行记录及 Workspace RLS
 - `thread_id` 澄清会话关联与 `/api/runs/{trace_id}` Trace 查询
+- 确定性 Tool Registry、结构化工具 Schema 与 12000 Token 预算
+- `/api/ask` 统一问答兼容入口
 - 自动化接口与权限测试
 - 项目架构、数据模型和目录文档
 - 6 项指标目录及销售额歧义定义
@@ -132,6 +134,23 @@ GET /api/runs/{trace_id}
 ```
 
 只能查询当前用户自己发起的运行，不能通过 Trace ID 查看其他用户的运行记录。
+
+也可以使用全局问答入口：
+
+```http
+POST /api/ask
+```
+
+```json
+{
+  "workspace_id": 1,
+  "question": "支付销售额是多少？",
+  "selected_metric_code": null,
+  "thread_id": null
+}
+```
+
+每次运行会在响应和 Trace 中记录 `input_tokens`、`output_tokens`；总 Token 预算为 12000，达到预算后不再调用模型。
 
 本地演示账号注册并创建工作空间后，可以把它以 `analyst` 身份加入已有合成数据的 `tenant-a`：
 

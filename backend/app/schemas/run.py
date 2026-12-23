@@ -32,6 +32,8 @@ class RunTraceResponse(BaseModel):
     final_sql: str | None
     stop_reason: str | None
     error_code: str | None
+    input_tokens: int
+    output_tokens: int
     elapsed_ms: int
     created_at: datetime
     steps: list[RunStepResponse]

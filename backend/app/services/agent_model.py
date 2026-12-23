@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -40,6 +41,15 @@ class AnswerDraft(BaseModel):
     )
 
 
+@dataclass(frozen=True)
+class ModelResult:
+    """模型文本结果及本次调用 Token 用量。"""
+
+    text: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
 class AgentModel(Protocol):
     """InsightAgent 所需的最小模型能力。"""
 
@@ -51,7 +61,7 @@ class AgentModel(Protocol):
         selected_metric_code: str | None,
         previous_sql: str | None,
         previous_error: str | None,
-    ) -> str:
+    ) -> ModelResult:
         """根据问题与目录生成一条 PostgreSQL 查询。"""
 
     def generate_answer(
@@ -61,8 +71,31 @@ class AgentModel(Protocol):
         sql: str,
         columns: list[str],
         rows: list[dict[str, Any]],
-    ) -> str:
+    ) -> ModelResult:
         """根据数据库真实结果生成中文回答。"""
+
+
+def _extract_usage(raw_message: Any) -> tuple[int, int]:
+    """兼容 LangChain 标准化 usage_metadata 与供应商 token_usage。"""
+    usage = getattr(raw_message, "usage_metadata", None) or {}
+    if not usage:
+        metadata = (
+            getattr(raw_message, "response_metadata", None)
+            or {}
+        )
+        usage = metadata.get("token_usage") or {}
+
+    input_tokens = (
+        usage.get("input_tokens")
+        or usage.get("prompt_tokens")
+        or 0
+    )
+    output_tokens = (
+        usage.get("output_tokens")
+        or usage.get("completion_tokens")
+        or 0
+    )
+    return int(input_tokens), int(output_tokens)
 
 
 class OpenAICompatibleAgentModel:
@@ -79,10 +112,11 @@ class OpenAICompatibleAgentModel:
         selected_metric_code: str | None,
         previous_sql: str | None,
         previous_error: str | None,
-    ) -> str:
+    ) -> ModelResult:
         structured = self._chat_model.with_structured_output(
             SqlDraft,
             method="function_calling",
+            include_raw=True,
         )
         system_message = SystemMessage(
             content=(
@@ -108,15 +142,28 @@ class OpenAICompatibleAgentModel:
             )
         )
         try:
-            draft = structured.invoke(
+            response = structured.invoke(
                 [system_message, human_message]
             )
         except Exception as exc:
             raise AgentModelError("SQL generation failed") from exc
 
-        if not isinstance(draft, SqlDraft) or not draft.sql.strip():
+        draft = response.get("parsed")
+        parsing_error = response.get("parsing_error")
+        if (
+            parsing_error is not None
+            or not isinstance(draft, SqlDraft)
+            or not draft.sql.strip()
+        ):
             raise AgentModelError("Model returned empty SQL")
-        return draft.sql.strip()
+        input_tokens, output_tokens = _extract_usage(
+            response.get("raw")
+        )
+        return ModelResult(
+            text=draft.sql.strip(),
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+        )
 
     def generate_answer(
         self,
@@ -125,10 +172,11 @@ class OpenAICompatibleAgentModel:
         sql: str,
         columns: list[str],
         rows: list[dict[str, Any]],
-    ) -> str:
+    ) -> ModelResult:
         structured = self._chat_model.with_structured_output(
             AnswerDraft,
             method="function_calling",
+            include_raw=True,
         )
         system_message = SystemMessage(
             content=(
@@ -151,15 +199,28 @@ class OpenAICompatibleAgentModel:
             )
         )
         try:
-            draft = structured.invoke(
+            response = structured.invoke(
                 [system_message, human_message]
             )
         except Exception as exc:
             raise AgentModelError("Answer generation failed") from exc
 
-        if not isinstance(draft, AnswerDraft) or not draft.answer.strip():
+        draft = response.get("parsed")
+        parsing_error = response.get("parsing_error")
+        if (
+            parsing_error is not None
+            or not isinstance(draft, AnswerDraft)
+            or not draft.answer.strip()
+        ):
             raise AgentModelError("Model returned empty answer")
-        return draft.answer.strip()
+        input_tokens, output_tokens = _extract_usage(
+            response.get("raw")
+        )
+        return ModelResult(
+            text=draft.answer.strip(),
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+        )
 
 
 def create_configured_agent_model() -> OpenAICompatibleAgentModel:

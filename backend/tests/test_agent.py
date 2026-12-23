@@ -23,7 +23,7 @@ from app.models.business import (
     Region,
 )
 from app.models.run import AgentStep, QueryRun
-from app.services.agent_model import AgentModelError
+from app.services.agent_model import AgentModelError, ModelResult
 from app.services import agent_service
 from app.services.catalog_seed_service import seed_workspace_catalog
 
@@ -49,11 +49,19 @@ class FakeAgentModel:
         answer: str = "数据库返回的 GMV 为 80.00 元。",
         fail_generation: bool = False,
         fail_answer: bool = False,
+        sql_input_tokens: int = 100,
+        sql_output_tokens: int = 20,
+        answer_input_tokens: int = 80,
+        answer_output_tokens: int = 20,
     ):
         self.sql_responses = deque(sql_responses or [])
         self.answer = answer
         self.fail_generation = fail_generation
         self.fail_answer = fail_answer
+        self.sql_input_tokens = sql_input_tokens
+        self.sql_output_tokens = sql_output_tokens
+        self.answer_input_tokens = answer_input_tokens
+        self.answer_output_tokens = answer_output_tokens
         self.sql_calls: list[dict[str, Any]] = []
         self.answer_calls: list[dict[str, Any]] = []
 
@@ -65,7 +73,7 @@ class FakeAgentModel:
         selected_metric_code: str | None,
         previous_sql: str | None,
         previous_error: str | None,
-    ) -> str:
+    ) -> ModelResult:
         self.sql_calls.append(
             {
                 "question": question,
@@ -79,7 +87,11 @@ class FakeAgentModel:
             raise AgentModelError("fake generation error")
         if not self.sql_responses:
             raise AssertionError("Fake model has no SQL response")
-        return self.sql_responses.popleft()
+        return ModelResult(
+            text=self.sql_responses.popleft(),
+            input_tokens=self.sql_input_tokens,
+            output_tokens=self.sql_output_tokens,
+        )
 
     def generate_answer(
         self,
@@ -88,7 +100,7 @@ class FakeAgentModel:
         sql: str,
         columns: list[str],
         rows: list[dict[str, Any]],
-    ) -> str:
+    ) -> ModelResult:
         self.answer_calls.append(
             {
                 "question": question,
@@ -99,7 +111,11 @@ class FakeAgentModel:
         )
         if self.fail_answer:
             raise AgentModelError("fake answer error")
-        return self.answer
+        return ModelResult(
+            text=self.answer,
+            input_tokens=self.answer_input_tokens,
+            output_tokens=self.answer_output_tokens,
+        )
 
 
 @pytest.fixture
@@ -270,6 +286,8 @@ def test_agent_runs_full_graph_and_persists_trace(agent_env):
     )
     assert str(data["rows"][0]["gmv"]) in {"80", "80.00"}
     assert data["row_count"] == 1
+    assert data["input_tokens"] == 180
+    assert data["output_tokens"] == 40
     assert data["sql"].endswith("LIMIT 100")
     assert data["stop_reason"] == "answer_generated"
     assert data["agent_step_count"] == 4
@@ -293,6 +311,8 @@ def test_agent_runs_full_graph_and_persists_trace(agent_env):
         assert run.trace_id == data["trace_id"]
         assert run.thread_id == data["thread_id"]
         assert run.status == "completed"
+        assert run.input_tokens == 180
+        assert run.output_tokens == 40
         steps = list(
             session.scalars(
                 select(AgentStep)
@@ -303,6 +323,85 @@ def test_agent_runs_full_graph_and_persists_trace(agent_env):
         assert len(steps) == 5
         assert steps[0].node_name == "search_catalog"
         assert steps[-1].node_name == "generate_answer"
+
+
+def test_global_ask_endpoint_runs_same_graph(agent_env):
+    client, testing_session, model_holder = agent_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+    model_holder["model"] = FakeAgentModel(
+        [
+            "SELECT paid_amount AS gmv "
+            "FROM orders WHERE status = 'paid'"
+        ],
+        answer="支付销售额为 80.00 元。",
+    )
+
+    response = client.post(
+        "/api/ask",
+        headers=headers,
+        json={
+            "workspace_id": workspace_id,
+            "question": "GMV 是多少？",
+            "selected_metric_code": None,
+            "thread_id": None,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "completed"
+    assert data["answer"] == "支付销售额为 80.00 元。"
+    assert data["row_count"] == 1
+
+
+def test_global_ask_enforces_workspace_permissions(agent_env):
+    client, testing_session, model_holder = agent_env
+    owner_headers = register_and_login(client, "owner@example.com")
+    viewer_headers = register_and_login(client, "viewer@example.com")
+    outsider_headers = register_and_login(
+        client,
+        "outsider@example.com",
+    )
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        owner_headers,
+    )
+    added = client.post(
+        f"/api/workspaces/{workspace_id}/members",
+        headers=owner_headers,
+        json={
+            "email": "viewer@example.com",
+            "role": "viewer",
+        },
+    )
+    assert added.status_code == 201
+    model_holder["model"] = FakeAgentModel([])
+    payload = {
+        "workspace_id": workspace_id,
+        "question": "GMV 是多少？",
+        "selected_metric_code": None,
+        "thread_id": None,
+    }
+
+    viewer_response = client.post(
+        "/api/ask",
+        headers=viewer_headers,
+        json=payload,
+    )
+    outsider_response = client.post(
+        "/api/ask",
+        headers=outsider_headers,
+        json=payload,
+    )
+
+    assert viewer_response.status_code == 403
+    assert outsider_response.status_code == 404
 
 
 def test_sales_ambiguity_pauses_without_calling_model(agent_env):
@@ -797,6 +896,76 @@ def test_model_generation_failure_is_structured(agent_env):
     assert data["status"] == "failed"
     assert data["error_code"] == "llm_error"
     assert data["message"] == "The model failed to generate SQL"
+
+
+def test_excessive_model_tokens_stop_before_sql_execution(agent_env):
+    client, testing_session, model_holder = agent_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+    model = FakeAgentModel(
+        [
+            "SELECT paid_amount AS gmv "
+            "FROM orders WHERE status = 'paid'"
+        ],
+        sql_input_tokens=12_001,
+        sql_output_tokens=100,
+    )
+    model_holder["model"] = model
+
+    response = run_agent_request(
+        client,
+        headers,
+        workspace_id,
+        "GMV 是多少？",
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "failed"
+    assert data["error_code"] == "token_budget_exhausted"
+    assert data["rows"] == []
+    assert data["row_count"] == 0
+    assert data["input_tokens"] == 12_001
+    assert data["output_tokens"] == 100
+    assert model.answer_calls == []
+
+
+def test_token_budget_skips_answer_model_and_returns_rows(agent_env):
+    client, testing_session, model_holder = agent_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(
+        client,
+        testing_session,
+        headers,
+    )
+    model = FakeAgentModel(
+        [
+            "SELECT paid_amount AS gmv "
+            "FROM orders WHERE status = 'paid'"
+        ],
+        sql_input_tokens=6_000,
+        sql_output_tokens=6_000,
+    )
+    model_holder["model"] = model
+
+    response = run_agent_request(
+        client,
+        headers,
+        workspace_id,
+        "GMV 是多少？",
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "completed"
+    assert data["stop_reason"] == "token_budget_exhausted"
+    assert data["row_count"] == 1
+    assert "详细结果请查看 rows 字段" in data["answer"]
+    assert model.answer_calls == []
 
 
 def test_unexpected_graph_error_still_persists_failure_trace(agent_env):

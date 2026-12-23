@@ -62,6 +62,8 @@ START
 - 模型只生成 SQL 和基于数据库行组织回答，不直接访问数据库。
 - 目录检索、歧义识别、AST 校验、只读执行和停止条件由确定性代码控制。
 - 每次运行保存 `query_runs` 和 `agent_steps`，记录状态、SQL、结果摘要、耗时与停止原因。
+- Tool Registry 为 `search_catalog`、`ask_clarification`、`validate_sql`、`execute_readonly_sql`、`finish` 提供统一输入 Schema；所有工具由状态图按权限执行，模型不能直接调用数据库工具。
+- Agent 记录输入与输出 Token；达到 12000 Token 预算后不再调用模型，已有数据库行通过确定性回答降级返回。
 
 ## 三个明确不做
 

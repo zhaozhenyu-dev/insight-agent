@@ -41,6 +41,12 @@ class AgentRunRequest(BaseModel):
             raise ValueError("thread_id must be a UUID") from exc
 
 
+class AskRequest(AgentRunRequest):
+    """全局 /api/ask 请求，显式指定 Workspace。"""
+
+    workspace_id: int = Field(gt=0)
+
+
 class ClarificationOption(BaseModel):
     """等待用户确认的候选指标口径。"""
 
@@ -61,6 +67,8 @@ class AgentRunResponse(BaseModel):
     columns: list[str]
     rows: list[dict[str, Any]]
     row_count: int
+    input_tokens: int
+    output_tokens: int
     steps: list[dict[str, Any]]
     step_count: int
     agent_step_count: int

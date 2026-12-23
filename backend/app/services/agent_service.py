@@ -19,10 +19,19 @@ from app.services.sql_guard_service import (
     load_allowed_tables,
     validate_sql,
 )
+from app.services.tool_registry import (
+    TOOL_REGISTRY,
+    AskClarificationArguments,
+    ExecuteReadonlySqlArguments,
+    FinishArguments,
+    SearchCatalogArguments,
+    ValidateSqlArguments,
+)
 
 
 MAX_AGENT_STEPS = 10
 MAX_SQL_REPAIRS = 2
+MAX_AGENT_TOKENS = 12_000
 
 REPAIRABLE_DATABASE_ERRORS = frozenset(
     {
@@ -55,6 +64,8 @@ class AgentState(TypedDict, total=False):
     columns: list[str]
     rows: list[dict[str, Any]]
     row_count: int
+    input_tokens: int
+    output_tokens: int
     answer: str | None
     steps: list[dict[str, Any]]
     step_count: int
@@ -214,6 +225,31 @@ def _budget_exhausted(state: AgentState) -> bool:
     return state.get("agent_step_count", 0) >= MAX_AGENT_STEPS
 
 
+def _total_tokens(state: AgentState) -> int:
+    return (
+        state.get("input_tokens", 0)
+        + state.get("output_tokens", 0)
+    )
+
+
+def _tool_trace(
+    name: str,
+    arguments: dict[str, Any],
+    result: dict[str, Any],
+) -> dict[str, Any]:
+    """校验工具参数并生成可审计的调用摘要。"""
+    definition = TOOL_REGISTRY.get(name)
+    validated = definition.arguments_model.model_validate(
+        arguments
+    )
+    return {
+        "tool_name": name,
+        "arguments": validated.model_dump(),
+        "result": result,
+        "model_can_call": definition.model_can_call,
+    }
+
+
 def _failure_update(
     state: AgentState,
     *,
@@ -229,7 +265,20 @@ def _failure_update(
         node_name=node_name,
         status="failed",
         summary=message,
-        details={"error_code": error_code},
+        details={
+            "error_code": error_code,
+            "tool_calls": [
+                _tool_trace(
+                    "finish",
+                    {
+                        "status": "failed",
+                        "answer": None,
+                        "stop_reason": stop_reason,
+                    },
+                    {"error_code": error_code},
+                )
+            ],
+        },
         started=started,
         charge_budget=charge_budget,
     )
@@ -268,6 +317,8 @@ def persist_agent_trace(
         stop_reason=state.get("stop_reason"),
         error_code=state.get("error_code"),
         elapsed_ms=state.get("elapsed_ms", 0),
+        input_tokens=state.get("input_tokens", 0),
+        output_tokens=state.get("output_tokens", 0),
     )
     session.add(run)
     session.flush()
@@ -318,11 +369,15 @@ def build_agent_graph(
             )
 
         set_workspace_context(app_session, workspace_id)
+        search_arguments = SearchCatalogArguments(
+            question=state["question"],
+            limit=5,
+        )
         metrics, tables = search_workspace_catalog(
             app_session,
             workspace_id,
-            state["question"],
-            limit=5,
+            search_arguments.question,
+            limit=search_arguments.limit,
         )
         metric_payloads = [
             _metric_payload(metric) for metric in metrics
@@ -351,6 +406,16 @@ def build_agent_graph(
                 ],
                 "table_names": [
                     item["table_name"] for item in table_payloads
+                ],
+                "tool_calls": [
+                    _tool_trace(
+                        "search_catalog",
+                        search_arguments.model_dump(),
+                        {
+                            "metric_count": len(metric_payloads),
+                            "table_count": len(table_payloads),
+                        },
+                    )
                 ],
             },
             started=started,
@@ -410,7 +475,37 @@ def build_agent_graph(
                         "clarification_options",
                         [],
                     )
-                ]
+                ],
+                "tool_calls": [
+                    _tool_trace(
+                        "ask_clarification",
+                        AskClarificationArguments(
+                            question=state.get(
+                                "clarification_question"
+                            )
+                            or "请确认指标口径",
+                            option_codes=[
+                                option["code"]
+                                for option in state.get(
+                                    "clarification_options",
+                                    [],
+                                )
+                            ],
+                        ).model_dump(),
+                        {
+                            "status": "needs_clarification"
+                        },
+                    ),
+                    _tool_trace(
+                        "finish",
+                        FinishArguments(
+                            status="needs_clarification",
+                            answer=None,
+                            stop_reason="clarification_required",
+                        ).model_dump(),
+                        {"status": "needs_clarification"},
+                    ),
+                ],
             },
             started=started,
             charge_budget=False,
@@ -432,7 +527,20 @@ def build_agent_graph(
             node_name="no_results",
             status="no_results",
             summary="目录无匹配，拒绝编造 SQL",
-            details={"answer": answer},
+            details={
+                "answer": answer,
+                "tool_calls": [
+                    _tool_trace(
+                        "finish",
+                        FinishArguments(
+                            status="no_results",
+                            answer=answer,
+                            stop_reason="no_catalog_matches",
+                        ).model_dump(),
+                        {"status": "no_results"},
+                    )
+                ],
+            },
             started=started,
             charge_budget=False,
         )
@@ -467,9 +575,18 @@ def build_agent_graph(
                 started=started,
                 node_name="generate_sql",
             )
+        if _total_tokens(state) >= MAX_AGENT_TOKENS:
+            return _failure_update(
+                state,
+                error_code="token_budget_exhausted",
+                message="Agent reached the maximum token budget",
+                stop_reason="token_budget_exhausted",
+                started=started,
+                node_name="generate_sql",
+            )
 
         try:
-            generated_sql = model.generate_sql(
+            model_result = model.generate_sql(
                 question=state["question"],
                 catalog_context=state.get(
                     "catalog_context",
@@ -491,6 +608,15 @@ def build_agent_graph(
                 node_name="generate_sql",
             )
 
+        generated_sql = model_result.text
+        input_tokens = (
+            state.get("input_tokens", 0)
+            + model_result.input_tokens
+        )
+        output_tokens = (
+            state.get("output_tokens", 0)
+            + model_result.output_tokens
+        )
         step = _step_update(
             state,
             node_name="generate_sql",
@@ -506,15 +632,32 @@ def build_agent_graph(
                     state.get("last_error")
                 ),
                 "sql_length": len(generated_sql),
+                "input_tokens": model_result.input_tokens,
+                "output_tokens": model_result.output_tokens,
             },
             started=started,
         )
+        if input_tokens + output_tokens > MAX_AGENT_TOKENS:
+            return {
+                **step,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "route": "failed",
+                "status": "failed",
+                "error_code": "token_budget_exhausted",
+                "message": (
+                    "Agent reached the maximum token budget"
+                ),
+                "stop_reason": "token_budget_exhausted",
+            }
         return {
             **step,
             "sql": generated_sql,
             "normalized_sql": None,
             "repair_attempts": repairs,
             "last_error": None,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
             "route": "validate_sql",
         }
 
@@ -539,7 +682,9 @@ def build_agent_graph(
             workspace_id,
         )
         validation = validate_sql(
-            state.get("sql") or "",
+            ValidateSqlArguments(
+                sql=state.get("sql") or ""
+            ).sql,
             allowed_tables,
         )
 
@@ -566,6 +711,18 @@ def build_agent_graph(
                     validation.referenced_columns
                 ),
                 "limit": validation.limit,
+                "tool_calls": [
+                    _tool_trace(
+                        "validate_sql",
+                        ValidateSqlArguments(
+                            sql=state.get("sql") or ""
+                        ).model_dump(),
+                        {
+                            "allowed": validation.allowed,
+                            "reason": validation.reason,
+                        },
+                    )
+                ],
             },
             started=started,
         )
@@ -618,6 +775,13 @@ def build_agent_graph(
             user_id=user_id,
             sql=state["normalized_sql"] or state["sql"] or "",
         )
+        execute_arguments = ExecuteReadonlySqlArguments(
+            sql=(
+                state["normalized_sql"]
+                or state["sql"]
+                or ""
+            ),
+        )
         step = _step_update(
             state,
             node_name="execute_sql",
@@ -637,6 +801,17 @@ def build_agent_graph(
                 "elapsed_ms": result["elapsed_ms"],
                 "error_code": result["error_code"],
                 "audit_id": result["audit_id"],
+                "tool_calls": [
+                    _tool_trace(
+                        "execute_readonly_sql",
+                        execute_arguments.model_dump(),
+                        {
+                            "status": result["status"],
+                            "row_count": result["row_count"],
+                            "elapsed_ms": result["elapsed_ms"],
+                        },
+                    )
+                ],
             },
             started=started,
         )
@@ -690,7 +865,20 @@ def build_agent_graph(
                 node_name="generate_answer",
                 status="completed",
                 summary="数据库返回空结果，使用确定性回答",
-                details={"used_model": False},
+                details={
+                    "used_model": False,
+                    "tool_calls": [
+                        _tool_trace(
+                            "finish",
+                            FinishArguments(
+                                status="completed",
+                                answer=answer,
+                                stop_reason="empty_result",
+                            ).model_dump(),
+                            {"status": "completed"},
+                        )
+                    ],
+                },
                 started=started,
                 charge_budget=False,
             )
@@ -701,24 +889,42 @@ def build_agent_graph(
                 "stop_reason": "empty_result",
             }
 
-        try:
-            answer = model.generate_answer(
-                question=state["question"],
-                sql=state.get("normalized_sql")
-                or state.get("sql")
-                or "",
-                columns=state.get("columns", []),
-                rows=rows,
-            )
-            stop_reason = "answer_generated"
-            used_model = True
-        except AgentModelError:
+        input_tokens = state.get("input_tokens", 0)
+        output_tokens = state.get("output_tokens", 0)
+        if _total_tokens(state) >= MAX_AGENT_TOKENS:
             answer = (
                 f"查询成功，共返回 {len(rows)} 行。"
                 "详细结果请查看 rows 字段。"
             )
-            stop_reason = "answer_fallback"
+            stop_reason = "token_budget_exhausted"
             used_model = False
+        else:
+            try:
+                answer_result = model.generate_answer(
+                    question=state["question"],
+                    sql=state.get("normalized_sql")
+                    or state.get("sql")
+                    or "",
+                    columns=state.get("columns", []),
+                    rows=rows,
+                )
+                answer = answer_result.text
+                input_tokens += answer_result.input_tokens
+                output_tokens += answer_result.output_tokens
+                stop_reason = (
+                    "token_budget_exhausted"
+                    if input_tokens + output_tokens
+                    > MAX_AGENT_TOKENS
+                    else "answer_generated"
+                )
+                used_model = True
+            except AgentModelError:
+                answer = (
+                    f"查询成功，共返回 {len(rows)} 行。"
+                    "详细结果请查看 rows 字段。"
+                )
+                stop_reason = "answer_fallback"
+                used_model = False
 
         step = _step_update(
             state,
@@ -728,6 +934,19 @@ def build_agent_graph(
             details={
                 "used_model": used_model,
                 "row_count": len(rows),
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "tool_calls": [
+                    _tool_trace(
+                        "finish",
+                        FinishArguments(
+                            status="completed",
+                            answer=answer,
+                            stop_reason=stop_reason,
+                        ).model_dump(),
+                        {"status": "completed"},
+                    )
+                ],
             },
             started=started,
             charge_budget=False,
@@ -737,6 +956,8 @@ def build_agent_graph(
             "answer": answer,
             "status": "completed",
             "stop_reason": stop_reason,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
         }
 
     def fail_node(state: AgentState) -> dict[str, Any]:
@@ -852,6 +1073,8 @@ def run_agent(
         "rows": [],
         "columns": [],
         "row_count": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
     }
     try:
         final_state: AgentState = graph.invoke(
@@ -906,6 +1129,8 @@ def run_agent(
         "columns": final_state.get("columns", []),
         "rows": final_state.get("rows", []),
         "row_count": final_state.get("row_count", 0),
+        "input_tokens": final_state.get("input_tokens", 0),
+        "output_tokens": final_state.get("output_tokens", 0),
         "steps": final_state.get("steps", []),
         "step_count": final_state.get("step_count", 0),
         "agent_step_count": final_state.get(
