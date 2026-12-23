@@ -64,6 +64,8 @@ START
 - 每次运行保存 `query_runs` 和 `agent_steps`，记录状态、SQL、结果摘要、耗时与停止原因。
 - Tool Registry 为 `search_catalog`、`ask_clarification`、`validate_sql`、`execute_readonly_sql`、`finish` 提供统一输入 Schema；所有工具由状态图按权限执行，模型不能直接调用数据库工具。
 - Agent 记录输入与输出 Token；达到 12000 Token 预算后不再调用模型，已有数据库行通过确定性回答降级返回。
+- 每个 HTTP 请求生成 `request_id`，Agent 运行生成 `trace_id`，结构化 JSON 日志贯穿请求、节点、SQL 和审计日志。
+- Prometheus 指标记录 HTTP 请求量/耗时、Agent 状态/耗时、Token 和 SQL 执行状态；`/metrics` 应在生产网络中限制访问。
 
 ## 三个明确不做
 

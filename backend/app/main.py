@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.api.agent import (
     compat_router as ask_router,
@@ -13,8 +14,12 @@ from app.api.catalog import router as catalog_router
 from app.api.runs import router as runs_router
 from app.api.sql import router as sql_router
 from app.api.workspaces import router as workspaces_router
+from app.core.logging import configure_json_logging
+from app.core.middleware import request_context_middleware
 from app.db.session import check_database_health
 
+
+configure_json_logging()
 
 app = FastAPI(
     title="InsightAgent",
@@ -30,6 +35,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.middleware("http")(request_context_middleware)
 app.include_router(auth_router)
 app.include_router(workspaces_router)
 app.include_router(catalog_router)
@@ -65,3 +71,12 @@ def ready():
         "status": "ready",
         "service": "insight-agent",
     }
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    """暴露 Prometheus 抓取指标。"""
+    return Response(
+        content=generate_latest(),
+        media_type=CONTENT_TYPE_LATEST,
+    )

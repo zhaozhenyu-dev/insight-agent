@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from time import perf_counter
 from typing import Any, TypedDict
 from uuid import uuid4
@@ -8,6 +9,12 @@ from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
 from app.db.rls import set_workspace_context
+from app.core.context import set_trace_id
+from app.core.metrics import (
+    AGENT_RUN_DURATION_SECONDS,
+    AGENT_RUNS_TOTAL,
+    AGENT_TOKENS_TOTAL,
+)
 from app.models.run import AgentStep, QueryRun
 from app.services.agent_model import AgentModel, AgentModelError
 from app.services.catalog_search_service import (
@@ -40,6 +47,8 @@ REPAIRABLE_DATABASE_ERRORS = frozenset(
         "undefined_table",
     }
 )
+
+agent_logger = logging.getLogger("insight_agent.agent")
 
 
 class AgentState(TypedDict, total=False):
@@ -210,6 +219,16 @@ def _step_update(
             "details": details,
             "elapsed_ms": elapsed_ms,
         }
+    )
+    agent_logger.info(
+        "agent_step_completed",
+        extra={
+            "event": "agent_step_completed",
+            "step_no": len(steps),
+            "node_name": node_name,
+            "node_status": status,
+            "elapsed_ms": elapsed_ms,
+        },
     )
     return {
         "steps": steps,
@@ -1053,7 +1072,17 @@ def run_agent(
     """运行受控 Agent，持久化 Trace，并返回结构化结果。"""
     started = perf_counter()
     trace_id = str(uuid4())
+    set_trace_id(trace_id)
     current_thread_id = thread_id or str(uuid4())
+    agent_logger.info(
+        "agent_run_started",
+        extra={
+            "event": "agent_run_started",
+            "trace_id": trace_id,
+            "thread_id": current_thread_id,
+            "workspace_id": workspace_id,
+        },
+    )
     graph = build_agent_graph(
         model=model,
         app_session=app_session,
@@ -1114,6 +1143,39 @@ def run_agent(
         workspace_id=workspace_id,
         user_id=user_id,
         state=final_state,
+    )
+    input_tokens = final_state.get("input_tokens", 0)
+    output_tokens = final_state.get("output_tokens", 0)
+    run_status = final_state.get("status", "failed")
+    stop_reason = final_state.get("stop_reason") or "unknown"
+    AGENT_RUNS_TOTAL.labels(
+        status=run_status,
+        stop_reason=stop_reason,
+    ).inc()
+    AGENT_RUN_DURATION_SECONDS.observe(
+        final_state["elapsed_ms"] / 1000
+    )
+    if input_tokens:
+        AGENT_TOKENS_TOTAL.labels(
+            direction="input"
+        ).inc(input_tokens)
+    if output_tokens:
+        AGENT_TOKENS_TOTAL.labels(
+            direction="output"
+        ).inc(output_tokens)
+    agent_logger.info(
+        "agent_run_completed",
+        extra={
+            "event": "agent_run_completed",
+            "trace_id": trace_id,
+            "thread_id": current_thread_id,
+            "run_status": run_status,
+            "stop_reason": stop_reason,
+            "step_count": final_state.get("step_count", 0),
+            "elapsed_ms": final_state["elapsed_ms"],
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+        },
     )
 
     return {

@@ -226,6 +226,36 @@ pnpm test
 | SQL 安全拒绝率 | 5/5 |
 | 跨租户阻断率 | 5/5 |
 
+## 可观测性
+
+应用日志以单行 JSON 写入标准输出，包含：
+
+- `request_id`：HTTP 请求编号；
+- `trace_id`：Agent 运行编号；
+- `http_method`、`http_route`、`status_code`、`duration_ms`；
+- Agent 节点、状态、步骤耗时、Token；
+- SQL 执行成功、拒绝或数据库错误；
+- 审计日志编号。
+
+日志不会记录 Authorization 请求头、API Key、密码或完整业务 rows。
+
+Prometheus 指标端点：
+
+```http
+GET /metrics
+```
+
+当前暴露：
+
+- `insight_agent_http_requests_total`
+- `insight_agent_http_request_duration_seconds`
+- `insight_agent_runs_total`
+- `insight_agent_run_duration_seconds`
+- `insight_agent_tokens_total`
+- `insight_agent_sql_executions_total`
+
+`/metrics` 面向内网监控系统，生产部署时应限制为监控网络访问。
+
 ## 安全边界
 
 1. 模型不直接计算业务数字，数据库负责确定性计算。

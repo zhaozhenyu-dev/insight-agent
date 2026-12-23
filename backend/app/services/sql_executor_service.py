@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import math
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -16,6 +17,7 @@ from sqlalchemy.exc import (
 from sqlalchemy.orm import Session
 
 from app.db.rls import set_workspace_context
+from app.core.metrics import SQL_EXECUTIONS_TOTAL
 from app.models.audit import AuditLog
 from app.services.sql_guard_service import (
     MAX_RESULT_ROWS,
@@ -26,6 +28,8 @@ from app.services.sql_guard_service import (
 
 QUERY_TIMEOUT_MS = 3_000
 LOCK_TIMEOUT_MS = 1_000
+
+executor_logger = logging.getLogger("insight_agent.sql")
 
 SQLSTATE_ERRORS: dict[str, tuple[str, str]] = {
     "42501": ("permission_denied", "The database account has insufficient permissions"),
@@ -194,6 +198,20 @@ def execute_validated_sql(
             },
             elapsed_ms=elapsed_ms,
         )
+        SQL_EXECUTIONS_TOTAL.labels(
+            status="rejected",
+            error_code="sql_rejected",
+        ).inc()
+        executor_logger.info(
+            "sql_execution_rejected",
+            extra={
+                "event": "sql_execution_rejected",
+                "workspace_id": workspace_id,
+                "error_code": "sql_rejected",
+                "elapsed_ms": elapsed_ms,
+                "audit_id": audit_id,
+            },
+        )
         return _execution_response(
             success=False,
             status="rejected",
@@ -254,6 +272,21 @@ def execute_validated_sql(
             },
             elapsed_ms=elapsed_ms,
         )
+        SQL_EXECUTIONS_TOTAL.labels(
+            status="error",
+            error_code=error_code,
+        ).inc()
+        executor_logger.info(
+            "sql_execution_failed",
+            extra={
+                "event": "sql_execution_failed",
+                "workspace_id": workspace_id,
+                "error_code": error_code,
+                "sqlstate": sqlstate,
+                "elapsed_ms": elapsed_ms,
+                "audit_id": audit_id,
+            },
+        )
         return _execution_response(
             success=False,
             status="error",
@@ -277,6 +310,20 @@ def execute_validated_sql(
             "limit": validation.limit,
         },
         elapsed_ms=elapsed_ms,
+    )
+    SQL_EXECUTIONS_TOTAL.labels(
+        status="success",
+        error_code="none",
+    ).inc()
+    executor_logger.info(
+        "sql_execution_succeeded",
+        extra={
+            "event": "sql_execution_succeeded",
+            "workspace_id": workspace_id,
+            "row_count": len(rows),
+            "elapsed_ms": elapsed_ms,
+            "audit_id": audit_id,
+        },
     )
     return _execution_response(
         success=True,
