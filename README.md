@@ -309,6 +309,20 @@ DemoPass123!
 
 该账号只用于本地 Compose 演示，可通过 `DEMO_USER_EMAIL`、`DEMO_USER_PASSWORD` 覆盖。
 
+### 受控公网 Demo 模式
+
+公开演示时建议关闭公开注册，并让登录页自动填入演示账号：
+
+```bash
+PUBLIC_REGISTRATION_ENABLED=false \
+VITE_DEMO_MODE=true \
+docker compose up --build --detach
+```
+
+- 后端 `/api/auth/register` 返回 `403`，避免陌生人注册账号消耗模型额度；
+- 前端隐藏注册入口，并预填固定演示账号；
+- 本地开发默认仍保留注册功能，不受影响。
+
 若本机 8000/5173 已被其他进程占用，可更换宿主端口：
 
 ```bash

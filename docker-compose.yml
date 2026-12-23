@@ -34,6 +34,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      PUBLIC_REGISTRATION_ENABLED: ${PUBLIC_REGISTRATION_ENABLED:-true}
       DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-demo-user-1@example.com}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-DemoPass123!}
     depends_on:
@@ -56,6 +57,8 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
     depends_on:
       backend:
         condition: service_healthy

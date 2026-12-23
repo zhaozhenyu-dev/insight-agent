@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     app_name: str = "InsightAgent"
     app_version: str = "0.1.0"
     environment: str = "development"
+    public_registration_enabled: bool = True
 
     database_url: str
     app_database_url: str | None = None

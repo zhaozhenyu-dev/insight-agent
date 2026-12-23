@@ -5,12 +5,18 @@ interface LoginPageProps {
   onAuthenticated: (token: string, email: string) => void;
 }
 
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+
 export function LoginPage({
   onAuthenticated,
 }: LoginPageProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(
+    DEMO_MODE ? "demo-user-1@example.com" : "",
+  );
+  const [password, setPassword] = useState(
+    DEMO_MODE ? "DemoPass123!" : "",
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -141,22 +147,26 @@ export function LoginPage({
             </button>
           </form>
 
-          <button
-            className="text-switch"
-            type="button"
-            onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
-              setError(null);
-            }}
-          >
-            {mode === "login"
-              ? "没有账号？先注册一个"
-              : "已经有账号？返回登录"}
-          </button>
+          {!DEMO_MODE && (
+            <button
+              className="text-switch"
+              type="button"
+              onClick={() => {
+                setMode(mode === "login" ? "register" : "login");
+                setError(null);
+              }}
+            >
+              {mode === "login"
+                ? "没有账号？先注册一个"
+                : "已经有账号？返回登录"}
+            </button>
+          )}
 
           <div className="login-note">
             <span className="status-dot status-dot--green" />
-            本地演示：请确保后端运行在 8000 端口
+            {DEMO_MODE
+              ? "公网演示：已填入演示账号，可直接登录"
+              : "本地演示：请确保后端运行在 8000 端口"}
           </div>
         </div>
       </section>

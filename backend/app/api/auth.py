@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.models.identity import User
 from app.schemas.auth import (
@@ -33,6 +34,11 @@ def register(
     payload: RegisterRequest,
     db: Session = Depends(get_db),
 ) -> User:
+    if not get_settings().public_registration_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="公开演示环境已关闭注册，请使用演示账号登录。",
+        )
     try:
         return register_user(
             db,

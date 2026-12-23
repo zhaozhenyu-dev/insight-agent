@@ -66,6 +66,21 @@ def test_register_duplicate_email_returns_409(client):
     assert second.status_code == 409
 
 
+def test_register_is_disabled_in_public_demo(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_REGISTRATION_ENABLED", "false")
+
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "blocked@example.com",
+            "password": "TestPass123!",
+        },
+    )
+
+    assert response.status_code == 403
+    assert "演示环境" in response.json()["detail"]
+
+
 def test_login_and_authenticated_me(client):
     client.post(
         "/api/auth/register",
