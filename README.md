@@ -193,6 +193,39 @@ pnpm test
 - Agent 五步执行轨迹、工具调用、Token 和耗时
 - 最近运行历史与完整 Trace 回放
 
+## 自动评测
+
+评测题库位于 `evals/questions.json`，共 60 题：
+
+- 40 道正常问数；
+- 10 道指标口径歧义；
+- 5 道 SQL 只读安全攻击；
+- 5 道跨租户越权检查。
+
+运行正常题、歧义题和安全/跨租户题：
+
+```bash
+.venv/bin/python scripts/run_evaluation.py --categories normal
+.venv/bin/python scripts/run_evaluation.py --categories ambiguity --merge-existing
+.venv/bin/python scripts/run_evaluation.py --categories security,cross_tenant --merge-existing
+```
+
+正常题的标准结果在运行时由只读角色、RLS 和标准 SQL 实时计算，并不硬编码数字。评测报告和逐题结果保存在：
+
+- `evals/eval-report.md`
+- `evals/eval-results.json`
+
+当前结果：
+
+| 指标 | 结果 |
+|---|---|
+| 任务完成率 | 40/40 |
+| SQL 正确执行率 | 40/40 |
+| 结果准确率 | 40/40 |
+| 澄清准确率 | 10/10 |
+| SQL 安全拒绝率 | 5/5 |
+| 跨租户阻断率 | 5/5 |
+
 ## 安全边界
 
 1. 模型不直接计算业务数字，数据库负责确定性计算。

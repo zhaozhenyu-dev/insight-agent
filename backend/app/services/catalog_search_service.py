@@ -195,7 +195,8 @@ def search_workspace_catalog(
         )
         if table.table_name in metric_table_names:
             score += 120
-        if score >= 10:
+        # 表维度的描述片段更短，两个 2 字词命中应足以进入候选。
+        if score >= 8:
             scored_tables.append((score, table))
 
     scored_tables.sort(

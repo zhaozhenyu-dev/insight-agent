@@ -306,6 +306,25 @@ def test_group_by_select_alias_is_allowed():
     assert result.referenced_columns == ["orders.status"]
 
 
+def test_date_range_cast_and_logical_operators_are_allowed():
+    result = validate_sql(
+        "SELECT CAST(SUM(paid_amount) AS INTEGER) AS total "
+        "FROM orders "
+        "WHERE created_at >= DATE '2026-07-01' "
+        "AND created_at < DATE '2026-08-01' "
+        "OR status = 'paid'",
+        ALLOWED_TABLES,
+    )
+
+    assert result.allowed is True
+    assert result.referenced_tables == ["orders"]
+    assert result.referenced_columns == [
+        "orders.created_at",
+        "orders.paid_amount",
+        "orders.status",
+    ]
+
+
 def test_comments_are_removed_and_do_not_hide_second_statement():
     safe_comment = validate_sql(
         "-- DROP TABLE orders is only a comment\n"

@@ -8,7 +8,7 @@
     {
       "schema_name": "public",
       "table_name": "regions",
-      "description": "地区维表，保存销售地区和地区编码。",
+      "description": "地区维表，保存华东、华北等销售地区名称和地区编码。",
       "columns": [
         {
           "column_name": "id",
@@ -31,7 +31,7 @@
         {
           "column_name": "name",
           "data_type": "varchar",
-          "description": "地区显示名称。",
+          "description": "地区显示名称，例如：华东、华北。",
           "is_sensitive": false
         }
       ]

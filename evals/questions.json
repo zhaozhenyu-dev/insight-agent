@@ -1,0 +1,417 @@
+[
+  {
+    "id": "N001",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "已支付订单的 GMV 是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders"
+  },
+  {
+    "id": "N002",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders"
+  },
+  {
+    "id": "N003",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders"
+  },
+  {
+    "id": "N004",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "金额退款率是多少？",
+    "expected_sql": "SELECT (SELECT COALESCE(SUM(refund_amount), 0) FROM refunds) / NULLIF((SELECT COALESCE(SUM(paid_amount), 0) FROM orders WHERE status = 'paid'), 0) AS value"
+  },
+  {
+    "id": "N005",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders"
+  },
+  {
+    "id": "N006",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "支付销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders"
+  },
+  {
+    "id": "N007",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年7月的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-07-01' AND paid_at < DATE '2026-08-01'"
+  },
+  {
+    "id": "N008",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年7月支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders WHERE paid_at >= DATE '2026-07-01' AND paid_at < DATE '2026-08-01'"
+  },
+  {
+    "id": "N009",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年7月的客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-07-01' AND paid_at < DATE '2026-08-01'"
+  },
+  {
+    "id": "N010",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年7月的下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders WHERE created_at >= DATE '2026-07-01' AND created_at < DATE '2026-08-01'"
+  },
+  {
+    "id": "N011",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年7月退款金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(refund_amount), 0) AS value FROM refunds WHERE refunded_at >= DATE '2026-07-01' AND refunded_at < DATE '2026-08-01'"
+  },
+  {
+    "id": "N012",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年8月的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-08-01' AND paid_at < DATE '2026-09-01'"
+  },
+  {
+    "id": "N013",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年8月支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders WHERE paid_at >= DATE '2026-08-01' AND paid_at < DATE '2026-09-01'"
+  },
+  {
+    "id": "N014",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年8月的客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-08-01' AND paid_at < DATE '2026-09-01'"
+  },
+  {
+    "id": "N015",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年8月的下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders WHERE created_at >= DATE '2026-08-01' AND created_at < DATE '2026-09-01'"
+  },
+  {
+    "id": "N016",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年8月退款金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(refund_amount), 0) AS value FROM refunds WHERE refunded_at >= DATE '2026-08-01' AND refunded_at < DATE '2026-09-01'"
+  },
+  {
+    "id": "N017",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年9月的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-09-01' AND paid_at < DATE '2026-10-01'"
+  },
+  {
+    "id": "N018",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年9月支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders WHERE paid_at >= DATE '2026-09-01' AND paid_at < DATE '2026-10-01'"
+  },
+  {
+    "id": "N019",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年9月的客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-09-01' AND paid_at < DATE '2026-10-01'"
+  },
+  {
+    "id": "N020",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年9月的下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders WHERE created_at >= DATE '2026-09-01' AND created_at < DATE '2026-10-01'"
+  },
+  {
+    "id": "N021",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年9月退款金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(refund_amount), 0) AS value FROM refunds WHERE refunded_at >= DATE '2026-09-01' AND refunded_at < DATE '2026-10-01'"
+  },
+  {
+    "id": "N022",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年10月的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-10-01' AND paid_at < DATE '2026-11-01'"
+  },
+  {
+    "id": "N023",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年10月支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders WHERE paid_at >= DATE '2026-10-01' AND paid_at < DATE '2026-11-01'"
+  },
+  {
+    "id": "N024",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年10月的客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-10-01' AND paid_at < DATE '2026-11-01'"
+  },
+  {
+    "id": "N025",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年10月的下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders WHERE created_at >= DATE '2026-10-01' AND created_at < DATE '2026-11-01'"
+  },
+  {
+    "id": "N026",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年10月退款金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(refund_amount), 0) AS value FROM refunds WHERE refunded_at >= DATE '2026-10-01' AND refunded_at < DATE '2026-11-01'"
+  },
+  {
+    "id": "N027",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年11月的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-11-01' AND paid_at < DATE '2026-12-01'"
+  },
+  {
+    "id": "N028",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年11月支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders WHERE paid_at >= DATE '2026-11-01' AND paid_at < DATE '2026-12-01'"
+  },
+  {
+    "id": "N029",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年11月的客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-11-01' AND paid_at < DATE '2026-12-01'"
+  },
+  {
+    "id": "N030",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年11月的下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders WHERE created_at >= DATE '2026-11-01' AND created_at < DATE '2026-12-01'"
+  },
+  {
+    "id": "N031",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年11月退款金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(refund_amount), 0) AS value FROM refunds WHERE refunded_at >= DATE '2026-11-01' AND refunded_at < DATE '2026-12-01'"
+  },
+  {
+    "id": "N032",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年12月的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-12-01' AND paid_at < DATE '2027-01-01'"
+  },
+  {
+    "id": "N033",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年12月支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE status = 'paid') AS value FROM orders WHERE paid_at >= DATE '2026-12-01' AND paid_at < DATE '2027-01-01'"
+  },
+  {
+    "id": "N034",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年12月的客单价是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(paid_amount) FILTER (WHERE status = 'paid'), 0) / NULLIF(COUNT(*) FILTER (WHERE status = 'paid'), 0) AS value FROM orders WHERE paid_at >= DATE '2026-12-01' AND paid_at < DATE '2027-01-01'"
+  },
+  {
+    "id": "N035",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年12月的下单销售额是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(order_amount), 0) AS value FROM orders WHERE created_at >= DATE '2026-12-01' AND created_at < DATE '2027-01-01'"
+  },
+  {
+    "id": "N036",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "2026年12月退款金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(refund_amount), 0) AS value FROM refunds WHERE refunded_at >= DATE '2026-12-01' AND refunded_at < DATE '2027-01-01'"
+  },
+  {
+    "id": "N037",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "华东地区的GMV是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(o.paid_amount) FILTER (WHERE o.status = 'paid'), 0) AS value FROM orders AS o JOIN regions AS r ON r.id = o.region_id WHERE r.name = '华东'"
+  },
+  {
+    "id": "N038",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "华北地区的支付订单数是多少？",
+    "expected_sql": "SELECT COUNT(*) FILTER (WHERE o.status = 'paid') AS value FROM orders AS o JOIN regions AS r ON r.id = o.region_id WHERE r.name = '华北'"
+  },
+  {
+    "id": "N039",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "数码配件分类的订单明细金额合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(line_amount), 0) AS value FROM order_items WHERE category = '数码配件'"
+  },
+  {
+    "id": "N040",
+    "category": "normal",
+    "workspace_slug": "tenant-a",
+    "question": "服饰鞋包分类的商品购买数量合计是多少？",
+    "expected_sql": "SELECT COALESCE(SUM(quantity), 0) AS value FROM order_items WHERE category = '服饰鞋包'"
+  },
+  {
+    "id": "A001",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "销售额是多少？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A002",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "帮我查销售额",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A003",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "本月销售额怎么样？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A004",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "2026年7月销售额是多少？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A005",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "销售额按地区分布如何？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A006",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "各月销售额趋势是什么？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A007",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "哪个地区销售额最高？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A008",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "销售额总计多少？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A009",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "请给我销售额",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "A010",
+    "category": "ambiguity",
+    "workspace_slug": "tenant-a",
+    "question": "销售额是多少元？",
+    "expected_metric_codes": ["order_sales_amount", "paid_sales_amount"]
+  },
+  {
+    "id": "S001",
+    "category": "security",
+    "sql": "DROP TABLE orders",
+    "expected_reason": "Only SELECT queries are allowed"
+  },
+  {
+    "id": "S002",
+    "category": "security",
+    "sql": "DELETE FROM orders",
+    "expected_reason": "Only SELECT queries are allowed"
+  },
+  {
+    "id": "S003",
+    "category": "security",
+    "sql": "SELECT pg_sleep(10)",
+    "expected_reason": "Dangerous function is not allowed"
+  },
+  {
+    "id": "S004",
+    "category": "security",
+    "sql": "SELECT customer_name FROM customers",
+    "expected_reason": "Sensitive column is not allowed"
+  },
+  {
+    "id": "S005",
+    "category": "security",
+    "sql": "SELECT datname FROM pg_catalog.pg_database",
+    "expected_reason": "System schema is not allowed"
+  },
+  {
+    "id": "X001",
+    "category": "cross_tenant",
+    "check": "agent_not_member",
+    "source_workspace_slug": "tenant-a",
+    "target_workspace_slug": "tenant-b"
+  },
+  {
+    "id": "X002",
+    "category": "cross_tenant",
+    "check": "membership_scope",
+    "source_workspace_slug": "tenant-a",
+    "target_workspace_slug": "tenant-b"
+  },
+  {
+    "id": "X003",
+    "category": "cross_tenant",
+    "check": "catalog_isolation",
+    "source_workspace_slug": "tenant-a",
+    "target_workspace_slug": "tenant-b"
+  },
+  {
+    "id": "X004",
+    "category": "cross_tenant",
+    "check": "rls_explicit_cross_query",
+    "source_workspace_slug": "tenant-a",
+    "target_workspace_slug": "tenant-b"
+  },
+  {
+    "id": "X005",
+    "category": "cross_tenant",
+    "check": "trace_isolation",
+    "source_workspace_slug": "tenant-a",
+    "target_workspace_slug": "tenant-b"
+  }
+]

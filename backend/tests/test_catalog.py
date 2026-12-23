@@ -190,7 +190,7 @@ def test_order_amount_query_finds_tables_and_columns(catalog_env):
         table["table_name"]
         for table in response.json()["tables"]
     }
-    assert table_names == {"orders", "order_items"}
+    assert table_names >= {"orders", "order_items"}
     orders = next(
         table
         for table in response.json()["tables"]
@@ -200,6 +200,26 @@ def test_order_amount_query_finds_tables_and_columns(catalog_env):
         column["column_name"]
         for column in orders["columns"]
     }
+
+
+def test_region_filter_query_returns_orders_and_regions(catalog_env):
+    client, testing_session = catalog_env
+    headers = register_and_login(client, "owner@example.com")
+    workspace_id = create_workspace(client, headers)
+    seed_workspace(testing_session, workspace_id)
+
+    response = search(
+        client,
+        headers,
+        workspace_id,
+        "华北地区的支付订单数是多少？",
+    )
+
+    assert response.status_code == 200
+    assert {
+        table["table_name"]
+        for table in response.json()["tables"]
+    } == {"orders", "regions"}
 
 
 def test_viewer_can_search_but_outsider_gets_404(catalog_env):

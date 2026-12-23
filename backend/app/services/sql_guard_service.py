@@ -30,6 +30,7 @@ ALLOWED_FUNCTIONS = frozenset(
         "AVG",
         "CEIL",
         "CEILING",
+        "CAST",
         "COALESCE",
         "CONCAT",
         "COUNT",
@@ -450,6 +451,9 @@ def validate_sql(
             return _rejected("Recursive CTE is not allowed")
 
     for function in tree.find_all(exp.Func):
+        # sqlglot 29 models operators such as AND/OR as Func subclasses.
+        if isinstance(function, (exp.Binary, exp.Unary)):
+            continue
         name = _function_name(function)
         if name in DANGEROUS_FUNCTIONS:
             return _rejected(
